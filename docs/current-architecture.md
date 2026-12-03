@@ -160,7 +160,7 @@ The safety baseline combines three layers:
 
 `scripts/restore_verify.php` verifies the checksums and encryption, extracts into an empty local web root, imports into an explicitly named disposable local database, compares table counts and schema hash, resolves active `file_assets`, checks protected storage and unauthenticated download denial, boots the app, and checks stock invariants.
 
-Deployment remains an external operation. Git does not store credentials, server access instructions, backup passwords, signing keys, or environment values. Before deployment, require a second verified off-server recovery set, clean diff/secret scan, all checks, and explicit approval.
+Deployment remains an external operation. Git does not store credentials, server access instructions, backup passwords, signing keys, or environment values. Before deployment, require one current restore-verified local recovery set, clean diff/secret scan, all checks, and explicit approval. Retain only that local set; remove superseded sets and temporary server copies after verification. Git is not a backup of production data or uploaded files.
 
 ## Known Risks
 

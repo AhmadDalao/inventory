@@ -37,7 +37,7 @@ The existing mobile test prunes expired refresh-token history. That history was 
 
 ## Remaining Gates
 
-The user approved deployment after all safety gates pass. Two encrypted database/files recovery sets, off-server restore verification, final deployment review and live smoke checks remain required. Production preflight and backup reads have been performed; no live application code or operational records have been changed. Physical-printer output and real employees' signed-paper collection were not tested.
+The user approved deployment after all safety gates pass, then explicitly requested one retained local backup and no permanent server copies. The local encrypted database/files recovery set must pass restore verification before redundant copies are deleted. Final deployment review and live smoke checks remain required. Production preflight and backup reads have been performed; no live application code or operational records have been changed. Physical-printer output and real employees' signed-paper collection were not tested.
 
 Forms is web-only. No new APK or iOS build is needed for this change. Signed scans are uploaded evidence, not verified digital signatures. Keep the historical preview assets unchanged; introduce explicit template versioning before adding a different form design.
 
