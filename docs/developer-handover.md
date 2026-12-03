@@ -2,6 +2,8 @@
 
 Updated: 2026-12-03 (production-compatible Forms release)
 
+Forms is deployed. Verification and retention results: [Forms deployment evidence](release-2026-12-03-forms.md). The production release branch is `codex/forms-production-20261203`; newer position-template work on `main` is not deployed here.
+
 ## 1. What This System Is
 
 Inventory KONA is an internal operations system for KONA. It tracks consumable inventory, storage balances, movement logs, staff requests, handovers, supplier purchases, fixed assets, files, reports, notifications, user permissions, and audit logs.
