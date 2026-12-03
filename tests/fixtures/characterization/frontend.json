@@ -15,6 +15,7 @@
         "css/domains/settings.css",
         "css/domains/documentation.css",
         "css/domains/assets.css",
+        "css/domains/forms.css",
         "css/themes/classic.css",
         "css/themes/kona.css",
         "css/themes/official.css",
@@ -155,6 +156,10 @@
         {
             "binding": "initTeamHierarchy",
             "path": "./js/domains/team-hierarchy.js"
+        },
+        {
+            "binding": "initForms",
+            "path": "./js/domains/forms.js"
         }
     ],
     "initializers": [
@@ -285,6 +290,10 @@
         {
             "name": "team-hierarchy",
             "binding": "initTeamHierarchy"
+        },
+        {
+            "name": "forms",
+            "binding": "initForms"
         }
     ],
     "javascript_modules": [
@@ -292,6 +301,7 @@
         "assets/js/core/runtime.js",
         "assets/js/domains/assets.js",
         "assets/js/domains/documentation.js",
+        "assets/js/domains/forms.js",
         "assets/js/domains/handovers.js",
         "assets/js/domains/labels.js",
         "assets/js/domains/manual-stock.js",

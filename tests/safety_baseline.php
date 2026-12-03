@@ -124,6 +124,7 @@ $staticTests = [
     'mobile_submission_feedback.php',
     'module_boundaries.php',
     'ocr_parser_contract.php',
+    'operation_forms_contract.php',
     'persistent_package_wristband_contract.php',
     'report_summary_contract.php',
     'team_hierarchy.php',
@@ -150,9 +151,11 @@ for ($pass = 1; $pass <= $passes; $pass++) {
         safety_run([$php, $root . '/tests/' . $test], $root);
     }
     safety_run([$node, $root . '/tests/frontend_registry_characterization.mjs'], $root);
+    safety_run([$node, $root . '/tests/operation_forms_ui.mjs'], $root);
     safety_run([$php, $root . '/tests/api_v1_characterization.php', '--base-url=' . $baseUrl], $root);
     safety_run([$php, $root . '/tests/departments_regression.php', '--base-url=' . $baseUrl, '--prefix=ZZBASEDEPTP' . $pass], $root);
     safety_run([$php, $root . '/tests/position_templates_regression.php', '--base-url=' . $baseUrl, '--prefix=ZZBASEPOSITIONP' . $pass], $root);
+    safety_run([$php, $root . '/tests/operation_forms_regression.php', '--base-url=' . $baseUrl], $root);
     safety_run([$php, $root . '/tests/mobile_api_live.php', '--base-url=' . $baseUrl, '--prefix=ZZBASEMOBILEP' . $pass], $root);
     safety_run([$php, $root . '/tests/full_regression.php', '--base-url=' . $baseUrl, '--prefix=ZZBASEFULLP' . $pass], $root);
     safety_run([$php, $root . '/tests/wristband_workflow.php', '--require-db'], $root);

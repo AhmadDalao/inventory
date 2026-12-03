@@ -122,6 +122,14 @@ function permission_catalog(): array
                 'purchases.files' => 'Download and manage protected supplier documents.',
             ],
         ],
+        'forms' => [
+            'label' => 'Forms',
+            'permissions' => [
+                'forms.view' => 'View issued or assigned operating forms and return signed copies.',
+                'forms.create' => 'Issue new operating forms with a locked order number and date.',
+                'forms.view_all' => 'View every operating form and its signed copies.',
+            ],
+        ],
         'files' => [
             'label' => 'Files',
             'permissions' => [

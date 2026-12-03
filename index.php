@@ -838,4 +838,26 @@ $router->post('/mobile-access/devices/{id}/revoke', static function (array $para
     handle_mobile_admin_device_revoke($params);
 });
 
+$router->get('/forms', static function (): void {
+    handle_operation_forms_index();
+});
+$router->get('/forms/create', static function (): void {
+    handle_operation_forms_create_page();
+});
+$router->post('/forms/create', static function (): void {
+    handle_operation_forms_create();
+});
+$router->get('/forms/{id}', static function (array $params): void {
+    handle_operation_forms_show($params);
+});
+$router->get('/forms/{id}/download', static function (array $params): void {
+    handle_operation_forms_download($params);
+});
+$router->post('/forms/{id}/signed', static function (array $params): void {
+    handle_operation_forms_signed_upload($params);
+});
+$router->get('/forms/{id}/documents/{document_id}', static function (array $params): void {
+    handle_operation_forms_document($params);
+});
+
 $router->dispatch(request_method(), request_path());

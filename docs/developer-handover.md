@@ -1,6 +1,6 @@
 # Inventory KONA Developer Handover
 
-Updated: 2026-09-02
+Updated: 2026-12-03 (Forms addition; production deployment remains separately gated)
 
 ## 1. What This System Is
 
@@ -20,6 +20,8 @@ Team routing, shared storage authority, and exceptional Owner correction contrac
 
 Current as-built architecture: [`docs/current-architecture.md`](current-architecture.md)
 
+DJ operating forms, issuance, protected signed returns, permissions, and print/template maintenance: [`docs/operation-forms.md`](operation-forms.md). This web-only section does not change inventory or Flutter workflows.
+
 Step 1-2 safety evidence: [`docs/baseline/safety-baseline-2026-09-02.md`](baseline/safety-baseline-2026-09-02.md)
 
 The current safety-baseline parent is `1f6e93f6946f6e2b00343c33854272d3caa99d59`. It includes the dashboard-layout, department-persistence, and user-directory fixes and must not be reset to the older system-report commit.
@@ -37,7 +39,7 @@ The refactor keeps behavior unchanged and introduces a domain loader:
 - `app/Maintenance.php` is the schema/bootstrap orchestrator. Boot setup, reusable schema helpers, schema-current checks, backfills, and permission seed routines live under `app/maintenance/`.
 - Old aggregate files now only load `app/modules.php` for compatibility, or load their focused child modules when included directly by older tooling.
 - Existing route handler function names are preserved.
-- The current manifest contains 13 domain groups and 174 eagerly loaded modules. There are 280 physical files under `app/modules/`; the difference is deliberate because compatibility and directly included modules are not all manifest entries.
+- The current manifest contains 13 domain groups and 176 eagerly loaded modules. There are 282 physical files under `app/modules/`; the difference is deliberate because compatibility and directly included modules are not all manifest entries.
 
 Do not add new code to these compatibility loaders:
 

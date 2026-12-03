@@ -4339,6 +4339,195 @@
             "extra": ""
         },
         {
+            "table_name": "operation_forms",
+            "column_name": "id",
+            "ordinal_position": 1,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": "auto_increment"
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "order_number",
+            "ordinal_position": 2,
+            "column_type": "varchar(60)",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "submission_token",
+            "ordinal_position": 3,
+            "column_type": "char(64)",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "operating_date",
+            "ordinal_position": 4,
+            "column_type": "date",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "coordinator_name",
+            "ordinal_position": 5,
+            "column_type": "varchar(80)",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "identity_number",
+            "ordinal_position": 6,
+            "column_type": "varchar(40)",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "time_from",
+            "ordinal_position": 7,
+            "column_type": "time",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "time_to",
+            "ordinal_position": 8,
+            "column_type": "time",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "daily_rate",
+            "ordinal_position": 9,
+            "column_type": "decimal(10,2)",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "recipient_user_id",
+            "ordinal_position": 10,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "created_by",
+            "ordinal_position": 11,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_forms",
+            "column_name": "created_at",
+            "ordinal_position": 12,
+            "column_type": "datetime",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "id",
+            "ordinal_position": 1,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": "auto_increment"
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "form_id",
+            "ordinal_position": 2,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "document_type",
+            "ordinal_position": 3,
+            "column_type": "enum('original','signed')",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "original_filename",
+            "ordinal_position": 4,
+            "column_type": "varchar(255)",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "stored_filename",
+            "ordinal_position": 5,
+            "column_type": "varchar(255)",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "mime_type",
+            "ordinal_position": 6,
+            "column_type": "varchar(120)",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "file_size",
+            "ordinal_position": 7,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "uploaded_by",
+            "ordinal_position": 8,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "created_at",
+            "ordinal_position": 9,
+            "column_type": "datetime",
+            "is_nullable": "NO",
+            "column_default": null,
+            "extra": ""
+        },
+        {
             "table_name": "password_reset_tokens",
             "column_name": "id",
             "ordinal_position": 1,
@@ -9216,6 +9405,102 @@
             "sub_part": null
         },
         {
+            "table_name": "operation_forms",
+            "index_name": "idx_operation_form_creator",
+            "non_unique": 1,
+            "seq_in_index": 1,
+            "column_name": "created_by",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "idx_operation_form_creator",
+            "non_unique": 1,
+            "seq_in_index": 2,
+            "column_name": "operating_date",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "idx_operation_form_recipient",
+            "non_unique": 1,
+            "seq_in_index": 1,
+            "column_name": "recipient_user_id",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "idx_operation_form_recipient",
+            "non_unique": 1,
+            "seq_in_index": 2,
+            "column_name": "operating_date",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "PRIMARY",
+            "non_unique": 0,
+            "seq_in_index": 1,
+            "column_name": "id",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "uniq_operation_form_order",
+            "non_unique": 0,
+            "seq_in_index": 1,
+            "column_name": "order_number",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_forms",
+            "index_name": "uniq_operation_form_submission",
+            "non_unique": 0,
+            "seq_in_index": 1,
+            "column_name": "submission_token",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_form_documents",
+            "index_name": "fk_operation_document_user",
+            "non_unique": 1,
+            "seq_in_index": 1,
+            "column_name": "uploaded_by",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_form_documents",
+            "index_name": "idx_operation_document_form",
+            "non_unique": 1,
+            "seq_in_index": 1,
+            "column_name": "form_id",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_form_documents",
+            "index_name": "idx_operation_document_form",
+            "non_unique": 1,
+            "seq_in_index": 2,
+            "column_name": "document_type",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_form_documents",
+            "index_name": "PRIMARY",
+            "non_unique": 0,
+            "seq_in_index": 1,
+            "column_name": "id",
+            "sub_part": null
+        },
+        {
+            "table_name": "operation_form_documents",
+            "index_name": "uniq_operation_document_file",
+            "non_unique": 0,
+            "seq_in_index": 1,
+            "column_name": "stored_filename",
+            "sub_part": null
+        },
+        {
             "table_name": "password_reset_tokens",
             "index_name": "idx_password_reset_requested_by",
             "non_unique": 1,
@@ -11436,6 +11721,42 @@
             "referenced_column_name": "id",
             "update_rule": "RESTRICT",
             "delete_rule": "CASCADE"
+        },
+        {
+            "table_name": "operation_forms",
+            "constraint_name": "fk_operation_form_creator",
+            "column_name": "created_by",
+            "referenced_table_name": "users",
+            "referenced_column_name": "id",
+            "update_rule": "RESTRICT",
+            "delete_rule": "RESTRICT"
+        },
+        {
+            "table_name": "operation_forms",
+            "constraint_name": "fk_operation_form_recipient",
+            "column_name": "recipient_user_id",
+            "referenced_table_name": "users",
+            "referenced_column_name": "id",
+            "update_rule": "RESTRICT",
+            "delete_rule": "SET NULL"
+        },
+        {
+            "table_name": "operation_form_documents",
+            "constraint_name": "fk_operation_document_form",
+            "column_name": "form_id",
+            "referenced_table_name": "operation_forms",
+            "referenced_column_name": "id",
+            "update_rule": "RESTRICT",
+            "delete_rule": "RESTRICT"
+        },
+        {
+            "table_name": "operation_form_documents",
+            "constraint_name": "fk_operation_document_user",
+            "column_name": "uploaded_by",
+            "referenced_table_name": "users",
+            "referenced_column_name": "id",
+            "update_rule": "RESTRICT",
+            "delete_rule": "RESTRICT"
         },
         {
             "table_name": "password_reset_tokens",
