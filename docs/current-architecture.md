@@ -4,6 +4,8 @@ Updated: 2026-12-03 (Forms addition; not a production deployment claim)
 
 This document describes the Step 1-2 safety baseline plus the operating-forms addition. It is an as-built source map, not a production deployment claim or target modularization design.
 
+Forms is deployed through `codex/forms-production-20261203`. That compatibility branch has 271 routes, 173 eager modules and 60 tables; this `main` source map also includes newer undeployed position-template work. See [Forms deployment evidence](release-2026-12-03-forms.md). Do not deploy all of `main` when only a focused release is approved.
+
 ## Baseline Inventory
 
 | Area | Current count |

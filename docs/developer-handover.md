@@ -1,6 +1,6 @@
 # Inventory KONA Developer Handover
 
-Updated: 2026-12-03 (Forms addition; production deployment remains separately gated)
+Updated: 2026-12-03 (Forms deployed through the production-compatible release branch)
 
 ## 1. What This System Is
 
@@ -21,6 +21,8 @@ Team routing, shared storage authority, and exceptional Owner correction contrac
 Current as-built architecture: [`docs/current-architecture.md`](current-architecture.md)
 
 DJ operating forms, issuance, protected signed returns, permissions, and print/template maintenance: [`docs/operation-forms.md`](operation-forms.md). This web-only section does not change inventory or Flutter workflows.
+
+Forms deployment evidence: [`docs/release-2026-12-03-forms.md`](release-2026-12-03-forms.md). Production uses `codex/forms-production-20261203`; `main` includes newer, undeployed position-template work. Review the actual deployed baseline before preparing the next release.
 
 Step 1-2 safety evidence: [`docs/baseline/safety-baseline-2026-09-02.md`](baseline/safety-baseline-2026-09-02.md)
 
