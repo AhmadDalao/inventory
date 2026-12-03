@@ -36,6 +36,7 @@ function handle_handovers_cancel_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         cancel_handover_inventory($handover, $lines, (int) ($user['id'] ?? 0));
 
         Database::execute(
@@ -129,6 +130,7 @@ function handle_handovers_void_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover);
         $noteColumn = (string) ($handover['status'] ?? '') === 'requested' ? 'request_decision_notes' : 'closed_notes';
         $existingNote = (string) ($handover[$noteColumn] ?? '');
         $voidNote = trim(

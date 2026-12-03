@@ -1660,5 +1660,35 @@
         "method": "GET",
         "path": "/forms/{id}/documents/{document_id}",
         "handler": "handle_operation_forms_document"
+    },
+    {
+        "position": 278,
+        "method": "GET",
+        "path": "/forms/{id}/pdf",
+        "handler": "handle_operation_forms_pdf"
+    },
+    {
+        "position": 279,
+        "method": "POST",
+        "path": "/forms/{id}/reschedule",
+        "handler": "handle_operation_forms_reschedule"
+    },
+    {
+        "position": 280,
+        "method": "POST",
+        "path": "/forms/{id}/documents/{document_id}/confirm",
+        "handler": "handle_operation_forms_confirm_signed"
+    },
+    {
+        "position": 281,
+        "method": "POST",
+        "path": "/handovers/{id}/reschedule",
+        "handler": "handle_handovers_reschedule_submit"
+    },
+    {
+        "position": 282,
+        "method": "POST",
+        "path": "/handovers/{id}/top-up",
+        "handler": "handle_handovers_top_up_submit"
     }
 ]

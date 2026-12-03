@@ -66,6 +66,9 @@ final class Maintenance
         if (!self::tableExists('operation_forms') || !self::tableExists('operation_form_documents')) {
             self::ensureOperationFormSchemas();
         }
+        if (!self::columnExists('operation_forms', 'superseded_by') || !self::columnExists('operation_form_documents', 'confirmed_at')) {
+            self::ensureOperationFormSigningSchema();
+        }
 
         if (self::schemaIsCurrent()) {
             return;

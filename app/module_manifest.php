@@ -103,6 +103,7 @@ return [
         'workflow_core',
         'workflow_filters',
         'handover_inventory',
+        'handover_open_actions',
         'signoff',
     ],
     'requests' => [

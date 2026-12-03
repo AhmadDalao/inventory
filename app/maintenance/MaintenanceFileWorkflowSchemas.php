@@ -63,6 +63,14 @@ trait MaintenanceFileWorkflowSchemas
         Database::execute('ALTER TABLE workflow_documents MODIFY COLUMN document_type ENUM("proof_image", "signoff_pdf", "signoff_excel") NOT NULL DEFAULT "proof_image"');
     }
 
+    private static function ensureOperationFormSigningSchema(): void
+    {
+        Database::execute('ALTER TABLE operation_forms ADD COLUMN IF NOT EXISTS superseded_by BIGINT UNSIGNED NULL');
+        Database::execute('ALTER TABLE operation_form_documents
+            ADD COLUMN IF NOT EXISTS confirmed_by BIGINT UNSIGNED NULL,
+            ADD COLUMN IF NOT EXISTS confirmed_at DATETIME NULL');
+    }
+
     private static function ensureOperationFormSchemas(): void
     {
         Database::execute(

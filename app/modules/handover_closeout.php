@@ -98,6 +98,7 @@ function handle_handovers_close_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         foreach ($lineUpdates as $update) {
             Database::execute(
                 'UPDATE handover_lines
@@ -309,6 +310,7 @@ function handle_handovers_approve_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         foreach ($lineUpdates as $update) {
             Database::execute(
                 'UPDATE handover_lines

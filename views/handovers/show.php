@@ -241,6 +241,15 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
                 <span>Schedule</span>
                 <strong><?= !empty($handoverRecord['scheduled_for_date']) ? e(date('M j, Y', strtotime((string) $handoverRecord['scheduled_for_date']))) : 'Not set' ?></strong>
                 <small><?= $isRequestMode ? 'Requested by' : 'Created by' ?> <?= e((string) ($handoverRecord['creator_name'] ?: 'Unknown')) ?></small>
+                <?php if (handover_can_reschedule($handoverRecord)): ?>
+                    <details><summary>Reschedule</summary>
+                        <form class="stack-form" method="post" action="<?= e(url('/handovers/' . $handoverRecord['id'] . '/reschedule')) ?>">
+                            <?= csrf_field() ?>
+                            <label class="field"><span>New date</span><input type="date" name="scheduled_for_date" value="<?= e((string) $handoverRecord['scheduled_for_date']) ?>" min="2000-01-01" max="2099-12-31" required></label>
+                            <button class="ghost-button" type="submit">Save Date</button>
+                        </form>
+                    </details>
+                <?php endif; ?>
             </section>
             <?php if ($isStaffCustody): ?>
             <section class="handover-info-card">
@@ -266,6 +275,29 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
             </section>
         </div>
 
+        <?php if (handover_can_top_up($handoverRecord)): ?>
+            <details class="handover-note-drawer"><summary>Top Up This Handover</summary>
+                <p class="muted-copy">Use this only for stock already handed to the receiver. It moves from the source into this handover and uses the same closeout totals.</p>
+                <form class="stack-form" method="post" action="<?= e(url('/handovers/' . $handoverRecord['id'] . '/top-up')) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="line_revision" value="<?= e(handover_line_revision($lines)) ?>">
+                    <div class="field-row">
+                        <label class="field"><span>Item from source storage</span>
+                            <select name="item_id" required data-combobox-select data-combobox-placeholder="Search source items">
+                                <option value="">Choose item</option>
+                                <?php foreach ($workflowCatalogItemsById as $item): ?>
+                                    <?php if ((float) $item['quantity'] > 0): ?>
+                                        <option value="<?= (int) $item['id'] ?>"><?= e($item['label'] . ' · ' . format_quantity($item['quantity']) . ' ' . $item['unit'] . ' available') ?></option>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label class="field"><span>Quantity handed over</span><input type="number" name="quantity" min="0.01" step="0.01" required></label>
+                    </div>
+                    <button class="primary-button" type="submit">Record Top-Up</button>
+                </form>
+            </details>
+        <?php endif; ?>
         <details class="handover-note-drawer">
             <summary>Notes And Handover History</summary>
             <div class="handover-note-grid">
@@ -1229,7 +1261,7 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
                 <div>
                     <p class="eyebrow">Before Approval</p>
                     <h3>Edit Requested Items</h3>
-                    <p class="muted-copy">Use this for typo fixes or adding missing items before the storage owner approves. After approval, create a new handover instead.</p>
+                    <p class="muted-copy">Use this for typo fixes or adding missing items before the storage owner approves.</p>
                 </div>
             </div>
 

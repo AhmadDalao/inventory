@@ -116,6 +116,7 @@ function handle_handovers_receive_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         foreach ($receiptUpdates as $update) {
             Database::execute(
                 'UPDATE handover_lines
@@ -328,6 +329,7 @@ function handle_handovers_confirm_receipt_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         foreach ($receiptUpdates as $update) {
             Database::execute(
                 'UPDATE handover_lines

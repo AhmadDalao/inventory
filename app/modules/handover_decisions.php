@@ -25,6 +25,7 @@ function handle_handovers_recover_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         if ($targetStatus !== 'requested') {
             issue_handover_inventory($handover, $lines, (int) ($user['id'] ?? 0));
         }
@@ -130,6 +131,7 @@ function handle_handovers_status_override_submit(array $params): void
     $pdo->beginTransaction();
 
     try {
+        handover_lock_snapshot($handover, $lines);
         apply_handover_status_override($handover, $lines, $targetStatus, (int) ($user['id'] ?? 0), $notes);
         $pdo->commit();
     } catch (Throwable $exception) {

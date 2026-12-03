@@ -20,15 +20,15 @@
             <label class="field"><span>إلى · Operating time to</span><input type="time" name="time_to" value="<?= e((string) old('time_to', '')) ?>"></label>
         </div>
         <label class="field"><span>المقابل اليومي · Daily rate</span><input type="number" name="daily_rate" min="0" max="99999999.99" step="0.01" value="<?= e((string) old('daily_rate', '')) ?>" placeholder="Optional"></label>
-        <label class="field"><span>Return assigned to (optional, not printed)</span>
+        <label class="field"><span>Responsible for signing and returning (optional, not printed)</span>
             <select name="recipient_user_id" data-combobox-select data-combobox-class="filter-search-combobox" data-combobox-placeholder="Search employee">
                 <option value="">I will upload the signed copy</option>
                 <?php foreach ($recipients as $recipient): ?>
                     <option value="<?= (int) $recipient['id'] ?>" <?= selected((string) $recipient['id'], (string) old('recipient_user_id', '')) ?>><?= e($recipient['name'] . ' · ' . $recipient['email']) ?></option>
                 <?php endforeach; ?>
             </select>
-            <small>The recipient needs Forms access in Edit User → Permissions. They can view, print, and return only their assigned forms.</small>
+            <small>Pick an admin or employee with Forms access. Assignment gives an admin access to this order, not other people's forms.</small>
         </label>
-        <div class="page-actions"><button class="primary-button" type="submit"><?= ui_icon('export') ?><span>Save & Download Word</span></button></div>
+        <div class="page-actions"><button class="primary-button" type="submit"><?= ui_icon('export') ?><span>Save & Download PDF</span></button></div>
     </form>
 </section>

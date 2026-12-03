@@ -9,7 +9,7 @@
         <label class="field"><span>Search forms</span><input type="search" name="search" maxlength="100" value="<?= e($search) ?>" placeholder="Order number or coordinator"></label>
         <div class="page-actions"><button class="primary-button" type="submit">Search</button><a class="ghost-button" href="<?= e(url('/forms')) ?>">Reset</a></div>
     </form>
-    <p class="muted">Issued forms are read-only. To change the date or any printed field, issue a new order.</p>
+    <p class="muted">Issued details are read-only. Rescheduling an unsigned form creates a replacement order.</p>
     <div class="table-wrap">
         <table class="data-table">
             <thead><tr><th>Order number</th><th>Operating date</th><th>Coordinator</th><th>Issued by</th><th>Return assigned to</th><th>Signed copy</th><th>Actions</th></tr></thead>
@@ -19,8 +19,8 @@
                     <td><a href="<?= e(url('/forms/' . $form['id'])) ?>"><?= e($form['order_number']) ?></a></td>
                     <td><?= e($form['operating_date']) ?></td><td><?= e($form['coordinator_name'] ?: 'Left blank') ?></td>
                     <td><?= e($form['issuer_name']) ?></td><td><?= e($form['recipient_name'] ?: 'Issuer handles return') ?></td>
-                    <td><span class="status-pill <?= (int) $form['signed_count'] > 0 ? 'status-approved' : 'status-pending' ?>"><?= (int) $form['signed_count'] > 0 ? 'Returned' : 'Awaiting signed copy' ?></span></td>
-                    <td><div class="page-actions"><a class="ghost-button" href="<?= e(url('/forms/' . $form['id'])) ?>">View / Print</a><a class="ghost-button" href="<?= e(url('/forms/' . $form['id'] . '/download')) ?>">Word</a></div></td>
+                    <td><span class="status-pill <?= $form['signed_confirmed_at'] ? 'status-approved' : 'status-pending' ?>"><?= !empty($form['superseded_by']) ? 'Rescheduled' : ($form['signed_confirmed_at'] ? 'Confirmed' : ((int) $form['signed_count'] > 0 ? 'Returned · needs review' : 'Awaiting signed copy')) ?></span></td>
+                    <td><div class="page-actions"><a class="ghost-button" href="<?= e(url('/forms/' . $form['id'])) ?>">View</a><?php if (empty($form['superseded_by'])): ?><a class="ghost-button" href="<?= e(url('/forms/' . $form['id'] . '/pdf')) ?>">PDF</a><?php endif; ?></div></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($forms === []): ?><tr><td colspan="7" class="empty-state">No operating forms found.</td></tr><?php endif; ?>

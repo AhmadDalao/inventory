@@ -22,6 +22,8 @@ Current as-built architecture: [`docs/current-architecture.md`](current-architec
 
 DJ operating forms, issuance, protected signed returns, permissions, and print/template maintenance: [`docs/operation-forms.md`](operation-forms.md). This web-only section does not change inventory or Flutter workflows.
 
+Open handovers can be rescheduled by the issuer without changing stock, issued timestamps, or the wristband API session window. A storage owner with handover-creation permission (or the Owner) may top up a delivered temporary-use handover before closeout submission. Record only stock that was physically handed to the same receiver. Each top-up reserves stock through the existing movement service and appends a received line under the same handover, including when the SKU already exists. The receiver enters returns for each line and reports one operational reconciliation per unit. Stale web/mobile submissions cannot omit the new line; reload the handover before submitting. Custody and storage transfers do not support this top-up action.
+
 Forms deployment evidence: [`docs/release-2026-12-03-forms.md`](release-2026-12-03-forms.md). Production uses `codex/forms-production-20261203`; `main` includes newer, undeployed position-template work. Review the actual deployed baseline before preparing the next release.
 
 Step 1-2 safety evidence: [`docs/baseline/safety-baseline-2026-09-02.md`](baseline/safety-baseline-2026-09-02.md)
@@ -41,7 +43,7 @@ The refactor keeps behavior unchanged and introduces a domain loader:
 - `app/Maintenance.php` is the schema/bootstrap orchestrator. Boot setup, reusable schema helpers, schema-current checks, backfills, and permission seed routines live under `app/maintenance/`.
 - Old aggregate files now only load `app/modules.php` for compatibility, or load their focused child modules when included directly by older tooling.
 - Existing route handler function names are preserved.
-- The current manifest contains 13 domain groups and 176 eagerly loaded modules. There are 282 physical files under `app/modules/`; the difference is deliberate because compatibility and directly included modules are not all manifest entries.
+- The current manifest contains 13 domain groups and 177 eagerly loaded modules. There are 283 physical files under `app/modules/`; the difference is deliberate because compatibility and directly included modules are not all manifest entries.
 
 Do not add new code to these compatibility loaders:
 

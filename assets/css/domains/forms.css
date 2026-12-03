@@ -3,14 +3,14 @@
 .operation-form-pages { display: grid; gap: 24px; margin-block: 24px; }
 .operation-form-sheet { position: relative; container-type: inline-size; width: 210mm; max-width: 100%; margin: 0 auto; background: #fff; box-shadow: 0 4px 24px #00000012; }
 .operation-form-sheet > img { display: block; width: 100%; height: auto; }
-.operation-form-value { position: absolute; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; text-align: center; line-height: 1.1; font-family: Arial, sans-serif; font-size: 1.65cqi; color: #111; height: 2.9%; overflow: hidden; }
-.operation-form-value-order { top: 10.9%; left: 50%; width: 27%; direction: ltr; }
-.operation-form-value-date { top: 10.9%; left: 4%; width: 31%; direction: ltr; }
-.operation-form-value-coordinator { top: 14.05%; left: 50%; width: 30%; }
-.operation-form-value-identity { top: 14.05%; left: 4%; width: 28%; direction: ltr; }
-.operation-form-value-from { top: 17.15%; left: 65%; width: 10%; direction: ltr; }
-.operation-form-value-to { top: 17.15%; left: 50%; width: 10%; direction: ltr; }
-.operation-form-value-rate { top: 17.15%; left: 4%; width: 30%; direction: ltr; }
+.operation-form-value { position: absolute; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; text-align: center; line-height: 1.1; font-family: Arial, sans-serif; font-size: 1.65cqi; color: #111; height: 2.6%; overflow: hidden; }
+.operation-form-value-order { top: 9.25%; left: 43.33%; width: 25.24%; direction: ltr; }
+.operation-form-value-date { top: 9.25%; left: 4.62%; width: 23.33%; direction: ltr; }
+.operation-form-value-coordinator { top: 11.9%; left: 43.33%; width: 25.24%; }
+.operation-form-value-identity { top: 11.9%; left: 4.62%; width: 23.33%; direction: ltr; }
+.operation-form-value-from { top: 14.6%; left: 55.24%; width: 10%; direction: ltr; }
+.operation-form-value-to { top: 14.6%; left: 42.14%; width: 8.57%; direction: ltr; }
+.operation-form-value-rate { top: 14.6%; left: 4.62%; width: 23.33%; direction: ltr; }
 @media print {
   @page operation-form { size: A4; margin: 0; }
   html body.app-shell:has(.operation-form-pages) { width: 210mm !important; min-height: 0 !important; margin: 0 !important; background: #fff !important; overflow: visible !important; }

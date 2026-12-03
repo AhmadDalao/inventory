@@ -10,12 +10,12 @@ Forms is deployed through `codex/forms-production-20261203`. That compatibility 
 
 | Area | Current count |
 |---|---:|
-| Routes in `index.php` | 277 |
+| Routes in `index.php` | 282 |
 | `/api/v1` routes | 31 |
-| Route methods | 125 GET, 152 POST |
+| Route methods | 126 GET, 156 POST |
 | Manifest groups | 13 |
-| Eagerly loaded modules | 176 |
-| Physical `app/modules/*.php` files | 282 |
+| Eagerly loaded modules | 177 |
+| Physical `app/modules/*.php` files | 283 |
 | PHP views | 69 |
 | JavaScript modules under `assets/js` | 35 |
 | Registered CSS files | 21 |
@@ -43,7 +43,7 @@ Apache routes non-file requests through `.htaccess` to `index.php`; local develo
 
 ## PHP Module Graph
 
-`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 176 modules in order. The groups are:
+`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 177 modules in order. The groups are:
 
 1. `core`
 2. `inventory`

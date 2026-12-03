@@ -14,6 +14,30 @@ function operation_form_print_values(array $form): array
     ];
 }
 
+function operation_form_pdf_payload(array $form): string
+{
+    $pdf = new \Mpdf\Mpdf(['format' => 'A4', 'default_font' => 'dejavusans', 'tempDir' => base_path('storage/tmp/forms-pdf')]);
+    $pdf->SetTitle((string) $form['order_number']);
+    $pdf->AddPage();
+    $pdf->Image(base_path('assets/images/forms/dj-operating-1.png'), 0, 0, 210, 297);
+    $slots = [
+        'order' => [91, 29.4, 53], 'date' => [9.7, 29.4, 49],
+        'coordinator' => [91, 36.4, 53], 'identity' => [9.7, 36.4, 49],
+        'from' => [116, 45.1, 21], 'to' => [88.5, 45.1, 18], 'rate' => [9.7, 45.1, 49],
+    ];
+    foreach (operation_form_print_values($form) as $key => $value) {
+        if ($value === '') {
+            continue;
+        }
+        [$x, $y, $width] = $slots[$key];
+        $direction = preg_match('/\p{Arabic}/u', $value) ? 'rtl' : 'ltr';
+        $pdf->WriteFixedPosHTML('<div dir="' . $direction . '" style="text-align:center;font-size:9pt">' . e($value) . '</div>', $x, $y, $width, 6.5, 'auto');
+    }
+    $pdf->AddPage();
+    $pdf->Image(base_path('assets/images/forms/dj-operating-2.png'), 0, 0, 210, 297);
+    return $pdf->Output('', 'S');
+}
+
 function generate_operation_form_docx(array $form, string $destination): void
 {
     if (!copy(base_path('app/templates/forms/dj-operating.docx'), $destination)) {

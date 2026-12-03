@@ -189,6 +189,15 @@ function mobile_live_test_handover_closeout(
         ['id' => $itemId]
     ), 2);
 
+    Database::execute('INSERT INTO handover_lines
+        (handover_id, item_id, item_name, item_sku, unit, quantity_handed, quantity_received, quantity_used, quantity_returned, created_at, updated_at)
+        SELECT handover_id, item_id, item_name, item_sku, unit, 1, 1, 0, 0, NOW(), NOW()
+        FROM handover_lines WHERE id = :id', ['id' => $handoverLineId]);
+    $topUpLineId = Database::lastInsertId();
+    mobile_live_expect(mobile_live_http('POST', '/api/v1/handovers/' . $handoverId . '/closeout', $payload, $accessToken), 409, 'handover_changed');
+    $detail = mobile_live_expect(mobile_live_http('GET', '/api/v1/handovers/' . $handoverId, null, $accessToken), 200);
+    mobile_live_assert(in_array($topUpLineId, array_column($detail['data']['lines'], 'id'), true), 'Refreshed detail is missing the top-up line.');
+    $payload['returned_quantities'][(string) $topUpLineId] = 1;
     $closeout = mobile_live_expect(
         mobile_live_http('POST', '/api/v1/handovers/' . $handoverId . '/closeout', $payload, $accessToken),
         200
@@ -221,6 +230,8 @@ function mobile_live_test_handover_closeout(
         ['handover_id' => $handoverId]
     );
     mobile_live_assert($reconciliationId > 0, 'Mobile handover closeout did not create its reconciliation.');
+    mobile_live_assert((float) Database::scalar('SELECT returned_total FROM handover_reconciliations WHERE id = :id', ['id' => $reconciliationId]) === 3.0,
+        'The same handover reconciliation must include both the original line and top-up.');
     mobile_live_assert(
         (int) Database::scalar(
             'SELECT COUNT(*) FROM handover_reconciliation_entries WHERE reconciliation_id = :reconciliation_id',

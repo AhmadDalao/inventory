@@ -4942,6 +4942,49 @@ assert_true((string) $handoverRequestDelivered['status'] === 'delivered', 'Reque
 assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], (int) $handoverRequestSource['id']) === round($initialHandoverRequestItemOneQuantity - 8, 2), 'Requested handover source balance is wrong after receipt review confirmation.');
 
 $handoverRequestLines = handover_lines($handoverRequestId);
+$handoverOpenPath = '/handovers/' . $handoverRequestId;
+$handoverOpenOwner = http_request($baseUrl, $ownerCookie, 'GET', $handoverOpenPath);
+$handoverOpenStaff = http_request($baseUrl, $staffCookie, 'GET', $handoverOpenPath);
+assert_true(str_contains($handoverOpenOwner['body'], 'Top Up This Handover'), 'Issuer cannot see the top-up control.');
+assert_true(!str_contains($handoverOpenStaff['body'], 'Top Up This Handover'), 'Receiver must not see the top-up control.');
+$topUp = [
+    '_token' => extract_csrf($handoverOpenOwner['body']),
+    'item_id' => (int) $handoverRequestItems[0]['id'],
+    'quantity' => '2',
+    'line_revision' => handover_line_revision($handoverRequestLines),
+];
+$bufferId = system_storage_id('handover_buffer');
+$topUpSourceBefore = balance_quantity($topUp['item_id'], (int) $handoverRequestSource['id']);
+$handoverRequestScheduledDate = date('Y-m-d', strtotime('-1 day'));
+http_request($baseUrl, $ownerCookie, 'POST', $handoverOpenPath . '/reschedule', [
+    '_token' => $topUp['_token'], 'scheduled_for_date' => $handoverRequestScheduledDate,
+]);
+assert_true(find_handover_or_abort($handoverRequestId)['scheduled_for_date'] === $handoverRequestScheduledDate, 'Reschedule did not update the existing handover.');
+assert_true(balance_quantity($topUp['item_id'], (int) $handoverRequestSource['id']) === $topUpSourceBefore, 'Rescheduling changed stock.');
+assert_true(http_request($baseUrl, $staffCookie, 'POST', $handoverOpenPath . '/top-up', array_replace($topUp, [
+    '_token' => extract_csrf($handoverOpenStaff['body']),
+]))['status'] === 403, 'Receiver must not add stock directly.');
+http_request($baseUrl, $ownerCookie, 'POST', $handoverOpenPath . '/top-up', array_replace($topUp, ['quantity' => (string) ($topUpSourceBefore + 1)]));
+assert_true(handover_line_revision(handover_lines($handoverRequestId)) === $topUp['line_revision'], 'Insufficient top-up changed the handover.');
+http_request($baseUrl, $ownerCookie, 'POST', $handoverOpenPath . '/top-up', $topUp);
+http_request($baseUrl, $ownerCookie, 'POST', $handoverOpenPath . '/top-up', $topUp);
+$linesWithTopUp = handover_lines($handoverRequestId);
+assert_true(count($linesWithTopUp) === count($handoverRequestLines) + 1, 'Top-up must append exactly one line despite duplicate submission.');
+Database::connection()->beginTransaction();
+try {
+    $staleSnapshotRejected = false;
+    try {
+        handover_lock_snapshot($handoverRequestDelivered, $handoverRequestLines);
+    } catch (DomainException) {
+        $staleSnapshotRejected = true;
+    }
+    assert_true($staleSnapshotRejected, 'A closeout built before the top-up must not commit after it.');
+} finally {
+    Database::connection()->rollBack();
+}
+assert_true(balance_quantity($topUp['item_id'], (int) $handoverRequestSource['id']) === round($topUpSourceBefore - 2, 2), 'Top-up did not deduct source once.');
+assert_true(balance_quantity($topUp['item_id'], $bufferId) === 10.0, 'Top-up did not reserve the extra stock in the same handover buffer.');
+$topUpLineId = max(array_column($linesWithTopUp, 'id'));
 $handoverRequestClosePayload = [
     '_token' => extract_csrf(http_request($baseUrl, $staffCookie, 'GET', '/handovers/' . $handoverRequestId)['body']),
     'closed_notes' => $prefix . ' handover request submitted',
@@ -4971,6 +5014,10 @@ foreach ($handoverRequestLines as $line) {
     $handoverRequestClosePayload['line_returned'][(int) $line['id']] = format_quantity(max(0, (float) $line['quantity_received'] - $used));
 }
 
+http_request($baseUrl, $staffCookie, 'POST', $handoverOpenPath . '/close', $handoverRequestClosePayload);
+assert_true(find_handover_or_abort($handoverRequestId)['status'] === 'delivered', 'A stale closeout must not omit the new line.');
+$handoverRequestClosePayload['line_returned'][$topUpLineId] = '1';
+$handoverRequestClosePayload['reconciliation']['pcs']['reasons']['walkin'] = '1';
 $handoverRequestClose = http_request($baseUrl, $staffCookie, 'POST', '/handovers/' . $handoverRequestId . '/close', $handoverRequestClosePayload);
 assert_true($handoverRequestClose['status'] === 302, 'Requested handover close did not redirect.');
 $handoverRequestPending = find_handover_or_abort($handoverRequestId);
@@ -4978,12 +5025,13 @@ assert_true((string) $handoverRequestPending['status'] === 'pending_approval', '
 $handoverRequestReconciliations = handover_reconciliations_for_handover($handoverRequestId);
 $handoverRequestReconciliation = $handoverRequestReconciliations['pcs'] ?? null;
 assert_true(is_array($handoverRequestReconciliation), 'Requested handover reconciliation was not stored.');
-assert_true((float) $handoverRequestReconciliation['received_total'] === 12.0, 'Requested handover reconciliation received total is wrong.');
-assert_true((float) $handoverRequestReconciliation['returned_total'] === 7.0, 'Requested handover reconciliation returned total is wrong.');
-assert_true((float) $handoverRequestReconciliation['physical_used_total'] === 5.0, 'Requested handover physical used total is wrong.');
-assert_true((float) $handoverRequestReconciliation['operational_used_total'] === 5.0, 'Requested handover operational used total is wrong.');
+assert_true((float) $handoverRequestReconciliation['received_total'] === 14.0, 'Requested handover reconciliation received total must include the top-up.');
+assert_true((float) $handoverRequestReconciliation['returned_total'] === 8.0, 'Requested handover reconciliation returned total is wrong.');
+assert_true((float) $handoverRequestReconciliation['physical_used_total'] === 6.0, 'Requested handover physical used total is wrong.');
+assert_true((float) $handoverRequestReconciliation['operational_used_total'] === 6.0, 'Requested handover operational used total is wrong.');
 assert_true((float) $handoverRequestReconciliation['difference_total'] === 0.0, 'Requested handover should reconcile to zero.');
 assert_true((float) ($handoverRequestReconciliation['entries']['online']['quantity'] ?? -1) === 5.0, 'Requested handover online total was not stored.');
+assert_true((float) ($handoverRequestReconciliation['entries']['walkin']['quantity'] ?? -1) === 1.0, 'Top-up must reconcile alongside Online under one handover.');
 assert_true((int) $handoverRequestReconciliation['submitted_by'] === (int) $staff['id'], 'Requested handover reconciliation submitter is wrong.');
 assert_true(empty($handoverRequestReconciliation['approved_at']), 'Requested handover reconciliation should not be approved before owner review.');
 assert_true((int) Database::scalar('SELECT COUNT(*) FROM handover_usage_breakdowns WHERE handover_id = :handover_id', ['handover_id' => $handoverRequestId]) === 0, 'Operational handover should not fabricate per-item reason allocations.');
@@ -5000,7 +5048,8 @@ $handoverRequestApproveClose = http_request($baseUrl, $ownerCookie, 'POST', '/ha
 assert_true($handoverRequestApproveClose['status'] === 302, 'Requested handover close approval did not redirect.');
 $handoverRequestClosed = find_handover_or_abort($handoverRequestId);
 assert_true((string) $handoverRequestClosed['status'] === 'closed', 'Requested handover should close after owner approval.');
-assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], (int) $handoverRequestSource['id']) === round($initialHandoverRequestItemOneQuantity - 3, 2), 'Requested handover source balance is wrong after close approval.');
+assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], (int) $handoverRequestSource['id']) === round($initialHandoverRequestItemOneQuantity - 4, 2), 'Requested handover source balance is wrong after close approval.');
+assert_true((float) (handover_buffer_impact_by_item($handoverRequestClosed)[$topUp['item_id']] ?? 0) === 0.0, 'Approval must clear the full handover buffer including the top-up.');
 $handoverRequestClosedPage = http_request($baseUrl, $ownerCookie, 'GET', '/handovers/' . $handoverRequestId);
 assert_true($handoverRequestClosedPage['status'] === 200, 'Closed requested handover detail page did not load.');
 $handoverLinesPosition = strpos($handoverRequestClosedPage['body'], 'Handover Lines');
@@ -5208,6 +5257,12 @@ assert_true(balance_quantity((int) $handoverItems[0]['id'], system_storage_id('h
 
 $cancelHandoverOwnerCancelPage = http_request($baseUrl, $ownerCookie, 'GET', '/handovers/' . $cancelHandoverId);
 assert_true(strpos($cancelHandoverOwnerCancelPage['body'], 'Cancel Handover') !== false, 'Owner should still see cancel controls for an issued handover.');
+http_request($baseUrl, $ownerCookie, 'POST', '/handovers/' . $cancelHandoverId . '/top-up', [
+    '_token' => extract_csrf($cancelHandoverOwnerCancelPage['body']),
+    'line_revision' => handover_line_revision($cancelHandoverDeliveredLines),
+    'item_id' => (int) $handoverItems[0]['id'], 'quantity' => '1',
+]);
+assert_true(balance_quantity((int) $handoverItems[0]['id'], system_storage_id('handover_buffer')) === round($cancelHandoverBufferBefore + 5, 2), 'Cancellation test must include top-up stock in the buffer.');
 $cancelHandoverCancel = http_request($baseUrl, $ownerCookie, 'POST', '/handovers/' . $cancelHandoverId . '/cancel', [
     '_token' => extract_csrf($cancelHandoverOwnerCancelPage['body'], 'owner handover cancel'),
 ]);
@@ -5230,8 +5285,8 @@ $cancelHandoverRecover = http_request($baseUrl, $ownerCookie, 'POST', '/handover
 assert_true($cancelHandoverRecover['status'] === 302, 'Handover recovery did not redirect.');
 $cancelHandoverRecovered = find_handover_or_abort($cancelHandoverId);
 assert_true((string) $cancelHandoverRecovered['status'] === 'delivered', 'Recovered delivered handover should reopen as delivered.');
-assert_true(balance_quantity((int) $handoverItems[0]['id'], (int) $handoverSource['id']) === round($cancelHandoverSourceBefore - 4, 2), 'Recovered handover should reissue source stock.');
-assert_true(balance_quantity((int) $handoverItems[0]['id'], system_storage_id('handover_buffer')) === round($cancelHandoverBufferBefore + 4, 2), 'Recovered handover should move stock back into the buffer.');
+assert_true(balance_quantity((int) $handoverItems[0]['id'], (int) $handoverSource['id']) === round($cancelHandoverSourceBefore - 5, 2), 'Recovered handover should reissue source stock including the top-up.');
+assert_true(balance_quantity((int) $handoverItems[0]['id'], system_storage_id('handover_buffer')) === round($cancelHandoverBufferBefore + 5, 2), 'Recovered handover should move stock back into the buffer.');
 assert_true((int) Database::scalar('SELECT COUNT(*) FROM activity_logs WHERE action = "handover.recovered" AND entity_type = "handover" AND entity_id = :id', ['id' => $cancelHandoverId]) > 0, 'Handover recovery should be audited.');
 $cancelHandoverOwnerPageAfterRecover = http_request($baseUrl, $ownerCookie, 'GET', '/handovers/' . $cancelHandoverId);
 $cancelHandoverCancelAgain = http_request($baseUrl, $ownerCookie, 'POST', '/handovers/' . $cancelHandoverId . '/cancel', [
