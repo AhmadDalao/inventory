@@ -642,7 +642,7 @@ Safe deployment flow:
 2. Run local static checks, the aggregate gate twice, and Flutter checks.
 3. Create an encrypted off-server recovery set and pass isolated restore verification with no warnings.
 4. Review and secret-scan the staged diff, then commit and push.
-5. Create and restore-verify a second encrypted recovery set before production deployment.
+5. Confirm the retained local recovery set is current and restore-verified. Keep only one local set; remove superseded sets and temporary server copies after verification.
 6. Deploy only the reviewed commit using access details held outside Git.
 7. Run live PHP lint, the approved regression command, and stock invariants.
 8. Smoke-check login, protected downloads, exports, and key routes.
@@ -668,6 +668,8 @@ php scripts/restore_verify.php \
 ```
 
 Each set contains encrypted database and full-files archives, a manifest, and SHA-256 checksums. Coverage includes application source/configuration plus `uploads/`, `assets/brand/uploads/`, `storage/assets`, `storage/purchases`, `storage/workflows`, `storage/files`, `storage/audit`, and `storage/reports`. Any warning, missing active file, checksum mismatch, import/schema mismatch, boot failure, protected-download failure, or stock-invariant failure is a hard stop.
+
+Retention policy (2026-12-03): keep one verified set in one local backup folder, not a new folder for every phase. If server-side staging is needed to capture production consistently, delete it after the local copy passes restoration. No permanent server backup copies. Git/GitHub covers committed code, not the database, uploads, or private configuration.
 
 If a deployed source tree does not contain `.git`, pass its independently verified full SHA with `--source-commit=40_CHAR_SHA`. The script rejects a missing or malformed identity and rejects an explicit SHA that disagrees with an available Git checkout.
 

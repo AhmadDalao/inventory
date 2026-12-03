@@ -65,8 +65,8 @@ Fixture changes are reviewed behavior changes. Generate them only with `php test
 - Before tracked production work, create a consistent encrypted database/files recovery set with `scripts/backup.php` using an external password file and an off-server output directory.
 - When the deployment tree has no `.git`, pass its independently verified full commit with `--source-commit`; missing, malformed, or Git-mismatched identities are hard failures.
 - Run `scripts/restore_verify.php` into a disposable local database and empty web root. Any warning, missing file, checksum mismatch, import error, boot failure, protected-download failure, or stock invariant failure blocks deployment.
-- Retention runs only after the new recovery set is verified.
-- Deployment requires a clean reviewed diff, secret scan, PHP/Node/Flutter checks, two clean aggregate passes, a second verified recovery set, and explicit approval for the next delivery step.
+- Keep one verified encrypted recovery set locally. Remove superseded local sets and temporary server copies only after the retained set passes restore verification. Git is not a database or uploaded-files backup.
+- Deployment requires a clean reviewed diff, secret scan, PHP/Node/Flutter checks, two clean aggregate passes, one verified local recovery set, and explicit approval for the next delivery step.
 
 ## Prohibited In This Baseline
 

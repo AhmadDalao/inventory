@@ -29,7 +29,7 @@ Each recovery set contains:
 
 The files archive includes source/configuration plus every durable location: `uploads/`, `assets/brand/uploads/`, `storage/assets`, `storage/purchases`, `storage/workflows`, `storage/files`, `storage/audit`, and `storage/reports`. Plaintext SQL is removed before success is reported.
 
-The script verifies every encrypted entry and active `file_assets` path before applying retention. Any warning or missing path fails the run. Website Control may set retention limits, but it cannot weaken required durable-path coverage.
+The script verifies every encrypted entry and active `file_assets` path before applying retention. Any warning or missing path fails the run. Keep one verified recovery set locally. Delete superseded local sets and temporary server staging only after the retained copy passes restoration; do not keep permanent server backup copies. Git/GitHub does not include production data or uploads. Website Control cannot weaken required durable-path coverage.
 
 If the deployed tree has no `.git`, add `--source-commit=40_CHAR_SHA` using the independently verified deployment commit. Do not guess from an old marker; the backup command rejects missing, malformed, and Git-mismatched commit identities.
 
@@ -120,7 +120,7 @@ php scripts/restore_verify.php \
   --db-user=local_restore_user
 ```
 
-The verifier checks checksums, encrypted extraction, SQL import, table counts, schema, active file paths, protected-download denial, application boot, and stock invariants. Any warning or mismatch is a hard stop. Before production deployment, create and verify a second recovery set, then run live PHP lint, the approved regression command, and `php tests/stock_invariants.php` after deployment.
+The verifier checks checksums, encrypted extraction, SQL import, table counts, schema, active file paths, protected-download denial, application boot, and stock invariants. Any warning or mismatch is a hard stop. Before production deployment, verify the one retained local recovery set, then run live PHP lint, the approved regression command, and `php tests/stock_invariants.php` after deployment.
 
 ## Mobile Screenshot Checks
 
