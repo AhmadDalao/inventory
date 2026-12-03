@@ -62,4 +62,48 @@ trait MaintenanceFileWorkflowSchemas
 
         Database::execute('ALTER TABLE workflow_documents MODIFY COLUMN document_type ENUM("proof_image", "signoff_pdf", "signoff_excel") NOT NULL DEFAULT "proof_image"');
     }
+
+    private static function ensureOperationFormSchemas(): void
+    {
+        Database::execute(
+            'CREATE TABLE IF NOT EXISTS operation_forms (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                order_number VARCHAR(60) NOT NULL,
+                submission_token CHAR(64) NOT NULL,
+                operating_date DATE NOT NULL,
+                coordinator_name VARCHAR(80) NULL,
+                identity_number VARCHAR(40) NULL,
+                time_from TIME NULL,
+                time_to TIME NULL,
+                daily_rate DECIMAL(10,2) NULL,
+                recipient_user_id BIGINT UNSIGNED NULL,
+                created_by BIGINT UNSIGNED NOT NULL,
+                created_at DATETIME NOT NULL,
+                UNIQUE KEY uniq_operation_form_order (order_number),
+                UNIQUE KEY uniq_operation_form_submission (submission_token),
+                INDEX idx_operation_form_creator (created_by, operating_date),
+                INDEX idx_operation_form_recipient (recipient_user_id, operating_date),
+                CONSTRAINT fk_operation_form_creator FOREIGN KEY (created_by) REFERENCES users(id),
+                CONSTRAINT fk_operation_form_recipient FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        Database::execute(
+            'CREATE TABLE IF NOT EXISTS operation_form_documents (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                form_id BIGINT UNSIGNED NOT NULL,
+                document_type ENUM("original", "signed") NOT NULL,
+                original_filename VARCHAR(255) NOT NULL,
+                stored_filename VARCHAR(255) NOT NULL,
+                mime_type VARCHAR(120) NOT NULL,
+                file_size BIGINT UNSIGNED NOT NULL,
+                uploaded_by BIGINT UNSIGNED NOT NULL,
+                created_at DATETIME NOT NULL,
+                UNIQUE KEY uniq_operation_document_file (stored_filename),
+                INDEX idx_operation_document_form (form_id, document_type),
+                CONSTRAINT fk_operation_document_form FOREIGN KEY (form_id) REFERENCES operation_forms(id),
+                CONSTRAINT fk_operation_document_user FOREIGN KEY (uploaded_by) REFERENCES users(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+    }
 }

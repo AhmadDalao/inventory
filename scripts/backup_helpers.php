@@ -3,6 +3,30 @@ declare(strict_types=1);
 
 const INVENTORY_BACKUP_METADATA_ENTRY = '__inventory_backup_meta.json';
 
+function backup_validate_operation_form_documents(PDO $pdo, string $root): int
+{
+    $exists = (int) $pdo->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "operation_form_documents"')->fetchColumn();
+    if ($exists === 0) {
+        return 0;
+    }
+    $missingOriginal = (int) $pdo->query('SELECT COUNT(*) FROM operation_forms form WHERE NOT EXISTS (SELECT 1 FROM operation_form_documents document WHERE document.form_id = form.id AND document.document_type = "original")')->fetchColumn();
+    if ($missingOriginal !== 0) {
+        throw new RuntimeException('An issued operating form has no original Word document.');
+    }
+    $documents = $pdo->query('SELECT id, stored_filename, file_size FROM operation_form_documents ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($documents as $document) {
+        $filename = (string) $document['stored_filename'];
+        if ($filename === '' || basename($filename) !== $filename || str_contains($filename, '\\') || str_contains($filename, "\0")) {
+            throw new RuntimeException('Unsafe operating form document filename.');
+        }
+        $path = $root . '/storage/workflows/' . $filename;
+        if (!is_file($path) || is_link($path) || (int) filesize($path) !== (int) $document['file_size']) {
+            throw new RuntimeException('Operating form document is missing or incomplete: #' . (int) $document['id']);
+        }
+    }
+    return count($documents);
+}
+
 function backup_source_identity(string $root, ?string $explicitCommit = null): array
 {
     $git = static function (string $arguments) use ($root): string {

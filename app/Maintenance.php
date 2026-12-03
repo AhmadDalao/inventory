@@ -61,6 +61,10 @@ final class Maintenance
             return;
         }
 
+        if (!self::tableExists('operation_forms') || !self::tableExists('operation_form_documents')) {
+            self::ensureOperationFormSchemas();
+        }
+
         if (self::schemaIsCurrent()) {
             return;
         }

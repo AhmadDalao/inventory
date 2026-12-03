@@ -9,6 +9,7 @@ This is no longer a tiny CRUD app. The current application tracks consumable sto
 Start here:
 
 - [Developer handover](docs/developer-handover.md)
+- [Operating forms and signed returns](docs/operation-forms.md)
 - [Team routing, storage authority, and Owner resolution](docs/team-routing-and-owner-resolution.md)
 - [Mobile application guide](mobile/README.md)
 - [Mobile API reference](docs/mobile-api.md)

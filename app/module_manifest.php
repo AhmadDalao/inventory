@@ -157,6 +157,8 @@ return [
         'file_asset_meta',
         'file_asset_registry',
         'file_media_settings',
+        'operation_form_documents',
+        'operation_forms',
         'stocktake_support',
         'stocktake_pages',
         'stocktake_actions',

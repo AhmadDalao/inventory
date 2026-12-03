@@ -30,6 +30,7 @@ $expectedStylesheets = [
     'css/domains/settings.css',
     'css/domains/documentation.css',
     'css/domains/assets.css',
+    'css/domains/forms.css',
     'css/themes/classic.css',
     'css/themes/kona.css',
     'css/themes/official.css',

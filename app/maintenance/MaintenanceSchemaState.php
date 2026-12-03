@@ -31,6 +31,8 @@ trait MaintenanceSchemaState
             && self::operationalSchemaIsCurrent()
             && self::fileSchemaIsCurrent()
             && self::workflowDocumentSchemaIsCurrent()
+            && self::tableExists('operation_forms')
+            && self::tableExists('operation_form_documents')
             && self::assetCategorySchemaIsCurrent()
             && self::reportPresetSchemaIsCurrent()
             && self::wristbandSchemaIsCurrent()

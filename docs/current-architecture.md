@@ -1,25 +1,25 @@
 # Inventory KONA Current Architecture
 
-Updated: 2026-09-02
+Updated: 2026-12-03 (production-compatible Forms release)
 
-This document describes the application at the Step 1-2 safety baseline. It is an as-built map, not the target modularization design.
+This document describes the production-compatible safety baseline plus Forms. It excludes newer position-template work on `main`; see [Forms release notes](release-2026-12-03-forms.md).
 
 ## Baseline Inventory
 
 | Area | Current count |
 |---|---:|
-| Routes in `index.php` | 264 |
+| Routes in `index.php` | 271 |
 | `/api/v1` routes | 31 |
-| Route methods | 117 GET, 147 POST |
+| Route methods | 122 GET, 149 POST |
 | Manifest groups | 13 |
-| Eagerly loaded modules | 171 |
-| Physical `app/modules/*.php` files | 277 |
-| PHP views | 64 |
-| JavaScript modules under `assets/js` | 34 |
-| Registered CSS files | 20 |
+| Eagerly loaded modules | 173 |
+| Physical `app/modules/*.php` files | 279 |
+| PHP views | 67 |
+| JavaScript modules under `assets/js` | 35 |
+| Registered CSS files | 21 |
 | Dart files under `mobile/lib` | 44 |
 | Dart files excluding generated build/cache output | 51 |
-| Database tables | 58 |
+| Database tables | 60 |
 
 The route, API, module, frontend, domain, and schema inventories are locked under `tests/fixtures/characterization/`.
 
@@ -37,11 +37,11 @@ Apache routes non-file requests through `.htaccess` to `index.php`; local develo
 4. Run `Maintenance::boot()`.
 5. Attempt persistent-cookie authentication through `Auth::restoreFromPersistentCookie()`.
 
-`Maintenance::boot()` can create or upgrade schema and seed permissions before route dispatch. Its current schema marker is `2026-08-26-storage-usage-profiles-v1`. That coupling is convenient but makes bootstrap changes high risk.
+`Maintenance::boot()` can create or upgrade schema and seed permissions before route dispatch. Its baseline marker stays `2026-08-26-storage-usage-profiles-v1`. Forms creates only its two missing tables before the existing fast path; it does not force unrelated migrations. Bootstrap changes remain high risk.
 
 ## PHP Module Graph
 
-`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 171 modules in order. The groups are:
+`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 173 modules in order. The groups are:
 
 1. `core`
 2. `inventory`
@@ -90,13 +90,13 @@ Permission checks are layered. Browser handlers use `Auth::requireLogin()`, `Aut
 
 ## Views
 
-`View::render()` loads PHP templates under `views/` inside `views/layout.php`. Handlers build arrays and views still call global helpers for URLs, formatting, settings, permission display, and some lookups. There are 64 PHP view files. The layout renders registered assets, navigation, topbar, notifications, flash messages, and the page template.
+`View::render()` loads PHP templates under `views/` inside `views/layout.php`. Handlers build arrays and views still call global helpers for URLs, formatting, settings, permission display, and some lookups. There are 67 PHP view files. The layout renders registered assets, navigation, topbar, notifications, flash messages, and the page template.
 
 Views are server-rendered. Partial page updates return HTML fragments or JSON from existing handlers; there is no client-side router or component framework. This means route handlers, view variable names, DOM hooks, and JavaScript initializers are coupled contracts.
 
 ## JavaScript
 
-`assets/app.js` is the sole registered browser entrypoint. It imports 32 initializer modules and registers them by unique name in `assets/js/core/registry.js`. The repository has 34 JavaScript modules under `assets/js` across `core`, `ui`, and `domains`.
+`assets/app.js` is the sole registered browser entrypoint. It imports 33 initializer modules and registers them by unique name in `assets/js/core/registry.js`. The repository has 35 JavaScript modules under `assets/js` across `core`, `ui`, and `domains`.
 
 Initializers accept a root node and must tolerate repeat execution after partial HTML replacement. The registry catches one initializer failure so unrelated modules continue. Key integration events are:
 
@@ -108,10 +108,10 @@ Visible pages poll the monotonic inventory event endpoint every five seconds; hi
 
 ## CSS Cascade
 
-`frontend_stylesheets()` owns the exact 20-file order:
+`frontend_stylesheets()` owns the exact 21-file order:
 
 1. Foundation, shell, shared components, tables, and workflows.
-2. Domain files for inventory, scan, handovers, wristbands, purchases/OCR, reports, admin, settings, documentation, and assets.
+2. Domain files for inventory, scan, handovers, wristbands, purchases/OCR, reports, admin, settings, documentation, assets, and forms.
 3. Classic, KONA, and Official KONA theme overrides.
 4. Print rules.
 5. `mobile.css` last.

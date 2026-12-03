@@ -235,6 +235,8 @@ foreach ($activeAssets as $asset) {
     }
 }
 
+$operationFormDocuments = backup_validate_operation_form_documents($pdo, $restoreRoot);
+
 $negativeBalances = (int) $pdo->query('SELECT COUNT(*) FROM item_storage_balances WHERE quantity < 0')->fetchColumn();
 $snapshotDrift = (int) $pdo->query('SELECT COUNT(*) FROM items item LEFT JOIN (SELECT item_id, SUM(quantity) quantity FROM item_storage_balances GROUP BY item_id) balances ON balances.item_id = item.id WHERE ABS(item.current_quantity - COALESCE(balances.quantity, 0)) > 0.000001')->fetchColumn();
 $orphanMovements = (int) $pdo->query('SELECT COUNT(*) FROM inventory_movements movement LEFT JOIN items item ON item.id = movement.item_id WHERE item.id IS NULL')->fetchColumn();
@@ -322,6 +324,9 @@ try {
     if ($downloadStatus !== 302) {
         throw new RuntimeException('Unauthenticated protected download was not denied by redirect.');
     }
+    if ($operationFormDocuments > 0 && restore_http_status('http://127.0.0.1:' . $httpPort . '/forms/1/download') !== 302) {
+        throw new RuntimeException('Unauthenticated operating form download was not denied.');
+    }
 } finally {
     if (is_resource($httpProcess)) {
         proc_terminate($httpProcess);
@@ -340,6 +345,7 @@ echo json_encode([
     'table_count' => count($actualCounts),
     'files_count' => (int) $extracted['files_count'],
     'file_assets_verified' => count($activeAssets),
+    'operation_form_documents_verified' => $operationFormDocuments,
     'stock' => ['negative_balances' => 0, 'snapshot_drift' => 0, 'orphan_movements' => 0],
     'application_boot' => true,
     'protected_download_denied' => true,

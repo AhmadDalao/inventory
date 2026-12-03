@@ -95,6 +95,8 @@ try {
         }
     }
 
+    $operationFormDocuments = backup_validate_operation_form_documents($pdo, $root);
+
     $tables = Database::fetchAll(
         'SELECT TABLE_NAME AS table_name, ENGINE AS engine
          FROM information_schema.TABLES
@@ -226,6 +228,7 @@ try {
             'active_count' => count($activeAssets),
             'resolved_count' => count($activeAssets),
         ],
+        'operation_form_documents' => ['verified_count' => $operationFormDocuments],
         'encryption' => ['algorithm' => 'AES-256', 'password_source' => 'external-file'],
         'warnings' => [],
     ];

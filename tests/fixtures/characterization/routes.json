@@ -1582,5 +1582,47 @@
         "method": "POST",
         "path": "/mobile-access/devices/{id}/revoke",
         "handler": "handle_mobile_admin_device_revoke"
+    },
+    {
+        "position": 265,
+        "method": "GET",
+        "path": "/forms",
+        "handler": "handle_operation_forms_index"
+    },
+    {
+        "position": 266,
+        "method": "GET",
+        "path": "/forms/create",
+        "handler": "handle_operation_forms_create_page"
+    },
+    {
+        "position": 267,
+        "method": "POST",
+        "path": "/forms/create",
+        "handler": "handle_operation_forms_create"
+    },
+    {
+        "position": 268,
+        "method": "GET",
+        "path": "/forms/{id}",
+        "handler": "handle_operation_forms_show"
+    },
+    {
+        "position": 269,
+        "method": "GET",
+        "path": "/forms/{id}/download",
+        "handler": "handle_operation_forms_download"
+    },
+    {
+        "position": 270,
+        "method": "POST",
+        "path": "/forms/{id}/signed",
+        "handler": "handle_operation_forms_signed_upload"
+    },
+    {
+        "position": 271,
+        "method": "GET",
+        "path": "/forms/{id}/documents/{document_id}",
+        "handler": "handle_operation_forms_document"
     }
 ]
