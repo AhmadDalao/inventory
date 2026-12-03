@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-$options = getopt('', ['base-url:', 'prefix::', 'allow-live']);
+$options = getopt('', ['base-url:', 'prefix::', 'allow-live', 'closeout-only']);
 
 if (!isset($options['base-url'])) {
-    fwrite(STDERR, "Usage: php tests/mobile_api_live.php --base-url=https://inventory.example.com [--prefix=ZZMOBILEAPI...] [--allow-live]\n");
+    fwrite(STDERR, "Usage: php tests/mobile_api_live.php --base-url=https://inventory.example.com [--prefix=ZZMOBILEAPI...] [--allow-live] [--closeout-only]\n");
     exit(1);
 }
 
@@ -24,10 +24,16 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 require dirname(__DIR__) . '/app/modules.php';
 
 $test = [
+    'owner_id' => 0,
+    'owner_created' => false,
+    'owner_email' => strtolower($prefix) . '-owner@inventory.test',
     'user_id' => 0,
+    'peer_user_id' => 0,
     'storage_ids' => [],
     'item_id' => 0,
+    'handover_ids' => [],
     'email' => strtolower($prefix) . '@inventory.test',
+    'peer_email' => strtolower($prefix) . '-peer@inventory.test',
     'operation_prefix' => substr($prefix, 0, 42) . '-',
     'rate_limit_start_id' => null,
     'settings' => [],
@@ -157,6 +163,113 @@ function mobile_live_expect(array $response, int $status, ?string $errorCode = n
     return $json;
 }
 
+function mobile_live_test_handover_closeout(
+    string $accessToken,
+    int $handoverId,
+    int $handoverLineId,
+    int $itemId,
+    int $storageId
+): void {
+    global $test;
+
+    $operationId = (string) $test['operation_prefix'] . 'handover-closeout';
+    $payload = [
+        'client_operation_id' => $operationId,
+        'returned_quantities' => [(string) $handoverLineId => 2],
+        'reconciliations' => [[
+            'unit' => 'pcs',
+            'reasons' => array_fill_keys(array_keys(handover_operational_reason_options()), 0),
+            'discrepancy_notes' => '',
+        ]],
+        'close_notes' => 'Native prepare handover closeout regression.',
+    ];
+    $balanceBefore = mobile_live_balance($itemId, $storageId);
+    $totalBefore = round((float) Database::scalar(
+        'SELECT current_quantity FROM items WHERE id = :id',
+        ['id' => $itemId]
+    ), 2);
+
+    Database::execute('INSERT INTO handover_lines
+        (handover_id, item_id, item_name, item_sku, unit, quantity_handed, quantity_received, quantity_used, quantity_returned, created_at, updated_at)
+        SELECT handover_id, item_id, item_name, item_sku, unit, 1, 1, 0, 0, NOW(), NOW()
+        FROM handover_lines WHERE id = :id', ['id' => $handoverLineId]);
+    $topUpLineId = Database::lastInsertId();
+    mobile_live_expect(mobile_live_http('POST', '/api/v1/handovers/' . $handoverId . '/closeout', $payload, $accessToken), 409, 'handover_changed');
+    $detail = mobile_live_expect(mobile_live_http('GET', '/api/v1/handovers/' . $handoverId, null, $accessToken), 200);
+    mobile_live_assert(in_array($topUpLineId, array_column($detail['data']['lines'], 'id'), true), 'Refreshed detail is missing the top-up line.');
+    $payload['returned_quantities'][(string) $topUpLineId] = 1;
+    $closeout = mobile_live_expect(
+        mobile_live_http('POST', '/api/v1/handovers/' . $handoverId . '/closeout', $payload, $accessToken),
+        200
+    );
+    mobile_live_assert(
+        (string) ($closeout['data']['status'] ?? '') === 'pending_approval',
+        'Mobile handover closeout did not return pending_approval.'
+    );
+    $storedHandover = Database::fetch(
+        'SELECT status, submitted_by, updated_by FROM handovers WHERE id = :id',
+        ['id' => $handoverId]
+    );
+    mobile_live_assert(
+        (string) ($storedHandover['status'] ?? '') === 'pending_approval'
+        && (int) ($storedHandover['submitted_by'] ?? 0) === (int) $test['user_id']
+        && (int) ($storedHandover['updated_by'] ?? 0) === (int) $test['user_id'],
+        'Mobile handover closeout did not persist its status and actors.'
+    );
+    $storedLine = Database::fetch(
+        'SELECT quantity_used, quantity_returned FROM handover_lines WHERE id = :id',
+        ['id' => $handoverLineId]
+    );
+    mobile_live_assert(
+        (float) ($storedLine['quantity_used'] ?? -1) === 0.0
+        && (float) ($storedLine['quantity_returned'] ?? -1) === 2.0,
+        'Mobile handover closeout did not persist the returned quantity.'
+    );
+    $reconciliationId = (int) Database::scalar(
+        'SELECT id FROM handover_reconciliations WHERE handover_id = :handover_id AND unit = "pcs"',
+        ['handover_id' => $handoverId]
+    );
+    mobile_live_assert($reconciliationId > 0, 'Mobile handover closeout did not create its reconciliation.');
+    mobile_live_assert((float) Database::scalar('SELECT returned_total FROM handover_reconciliations WHERE id = :id', ['id' => $reconciliationId]) === 3.0,
+        'The same handover reconciliation must include both the original line and top-up.');
+    mobile_live_assert(
+        (int) Database::scalar(
+            'SELECT COUNT(*) FROM handover_reconciliation_entries WHERE reconciliation_id = :reconciliation_id',
+            ['reconciliation_id' => $reconciliationId]
+        ) === count(handover_operational_reason_options()),
+        'Mobile handover closeout did not persist every operational reason.'
+    );
+    mobile_live_assert(
+        mobile_live_balance($itemId, $storageId) === $balanceBefore
+        && round((float) Database::scalar(
+            'SELECT current_quantity FROM items WHERE id = :id',
+            ['id' => $itemId]
+        ), 2) === $totalBefore,
+        'Submitting a closeout changed stock before approval.'
+    );
+
+    $retry = mobile_live_expect(
+        mobile_live_http('POST', '/api/v1/handovers/' . $handoverId . '/closeout', $payload, $accessToken),
+        200
+    );
+    mobile_live_assert($retry['data'] === $closeout['data'], 'Idempotent handover closeout retry returned different data.');
+    mobile_live_assert(
+        (int) Database::scalar(
+            'SELECT COUNT(*) FROM mobile_operations WHERE client_operation_id = :client_operation_id AND status = "succeeded"',
+            ['client_operation_id' => $operationId]
+        ) === 1,
+        'Idempotent handover closeout retry created another operation.'
+    );
+    mobile_live_assert(
+        (int) Database::scalar(
+            'SELECT COUNT(*) FROM handover_reconciliations WHERE handover_id = :handover_id',
+            ['handover_id' => $handoverId]
+        ) === 1,
+        'Idempotent handover closeout retry duplicated reconciliation data.'
+    );
+    mobile_live_note('Delivered handover closeout, native prepares, stock neutrality, and idempotent retry passed.');
+}
+
 function mobile_live_cleanup(): void
 {
     global $test;
@@ -185,6 +298,52 @@ function mobile_live_cleanup(): void
             Database::execute('DELETE FROM mobile_operations WHERE id IN (' . $idList . ')');
         }
 
+        $handoverIds = array_values(array_filter(
+            array_map('intval', (array) $test['handover_ids']),
+            static fn (int $id): bool => $id > 0
+        ));
+        if ($handoverIds !== []) {
+            $idList = implode(',', $handoverIds);
+            $documents = Database::fetchAll(
+                'SELECT stored_filename FROM workflow_documents
+                 WHERE workflow_type = "handover" AND workflow_id IN (' . $idList . ')'
+            );
+            foreach ($documents as $document) {
+                delete_workflow_document_file((string) ($document['stored_filename'] ?? ''));
+            }
+
+            $assets = Database::fetchAll(
+                'SELECT relative_path, archive_path FROM file_assets
+                 WHERE context_type = "handover" AND context_id IN (' . $idList . ')'
+            );
+            foreach ($assets as $asset) {
+                foreach (['relative_path', 'archive_path'] as $column) {
+                    $path = trim((string) ($asset[$column] ?? ''));
+                    if ($path !== '' && is_file(base_path($path))) {
+                        @unlink(base_path($path));
+                    }
+                }
+            }
+
+            Database::execute(
+                'DELETE FROM file_assets WHERE context_type = "handover" AND context_id IN (' . $idList . ')'
+            );
+            Database::execute(
+                'DELETE FROM workflow_documents WHERE workflow_type = "handover" AND workflow_id IN (' . $idList . ')'
+            );
+            Database::execute(
+                'DELETE FROM notifications WHERE entity_type = "handover" AND entity_id IN (' . $idList . ')'
+            );
+            Database::execute(
+                'DELETE FROM activity_logs WHERE entity_type = "handover" AND entity_id IN (' . $idList . ')'
+            );
+            Database::execute(
+                'DELETE FROM inventory_change_events WHERE entity_type = "handover" AND entity_id IN (' . $idList . ')'
+            );
+            Database::execute('DELETE FROM handover_lines WHERE handover_id IN (' . $idList . ')');
+            Database::execute('DELETE FROM handovers WHERE id IN (' . $idList . ')');
+        }
+
         if ((int) $test['user_id'] > 0) {
             $userId = (int) $test['user_id'];
             Database::execute(
@@ -206,6 +365,18 @@ function mobile_live_cleanup(): void
             Database::execute('DELETE FROM user_permissions WHERE user_id = :user_id', ['user_id' => $userId]);
         }
 
+        if ((int) $test['peer_user_id'] > 0) {
+            $peerUserId = (int) $test['peer_user_id'];
+            Database::execute(
+                'DELETE FROM activity_logs WHERE user_id = :user_id OR (entity_type = "user" AND entity_id = :entity_id)',
+                ['user_id' => $peerUserId, 'entity_id' => $peerUserId]
+            );
+            Database::execute(
+                'DELETE FROM login_attempts WHERE user_id = :user_id OR email = :email',
+                ['user_id' => $peerUserId, 'email' => $test['peer_email']]
+            );
+        }
+
         if ((int) $test['item_id'] > 0) {
             $itemId = (int) $test['item_id'];
             Database::execute(
@@ -220,6 +391,9 @@ function mobile_live_cleanup(): void
         }
         if ((int) $test['user_id'] > 0) {
             Database::execute('DELETE FROM users WHERE id = :user_id', ['user_id' => (int) $test['user_id']]);
+        }
+        if ((int) $test['peer_user_id'] > 0) {
+            Database::execute('DELETE FROM users WHERE id = :user_id', ['user_id' => (int) $test['peer_user_id']]);
         }
 
         foreach ((array) $test['setting_keys'] as $key) {
@@ -242,6 +416,17 @@ function mobile_live_cleanup(): void
                 'DELETE FROM mobile_api_rate_limits WHERE id > :start_id',
                 ['start_id' => (int) $test['rate_limit_start_id']]
             );
+        }
+        if (($test['owner_created'] ?? false) === true && (int) ($test['owner_id'] ?? 0) > 0) {
+            Database::execute(
+                'DELETE FROM activity_logs WHERE user_id = :user_id OR (entity_type = "user" AND entity_id = :entity_id)',
+                ['user_id' => (int) $test['owner_id'], 'entity_id' => (int) $test['owner_id']]
+            );
+            Database::execute(
+                'DELETE FROM login_attempts WHERE user_id = :user_id OR email = :email',
+                ['user_id' => (int) $test['owner_id'], 'email' => (string) $test['owner_email']]
+            );
+            Database::execute('DELETE FROM users WHERE id = :user_id', ['user_id' => (int) $test['owner_id']]);
         }
         site_settings_cache_reset();
         mobile_live_note('Temporary records and settings cleaned.');
@@ -268,7 +453,20 @@ try {
     }
 
     $ownerId = (int) Database::scalar('SELECT id FROM users WHERE role = "owner" AND is_active = 1 ORDER BY id ASC LIMIT 1');
-    mobile_live_assert($ownerId > 0, 'An active owner is required to seed isolated test records.');
+    if ($ownerId <= 0) {
+        Database::execute(
+            'INSERT INTO users (name, email, password_hash, role, position, is_active, created_at, updated_at)
+             VALUES (:name, :email, :password_hash, "owner", "Owner", 1, NOW(), NOW())',
+            [
+                'name' => $prefix . ' Owner',
+                'email' => $test['owner_email'],
+                'password_hash' => password_hash('MobileLifecycleOwner!2026', PASSWORD_DEFAULT),
+            ]
+        );
+        $ownerId = Database::lastInsertId();
+        $test['owner_created'] = true;
+    }
+    $test['owner_id'] = $ownerId;
 
     $password = 'MobileLifecycle!2026';
     Database::execute(
@@ -289,7 +487,36 @@ try {
     );
     $test['user_id'] = Database::lastInsertId();
 
-    foreach (['mobile.access', 'storages.view', 'items.view', 'movements.view', 'movements.usage', 'movements.restock'] as $permission) {
+    Database::execute(
+        'INSERT INTO users (
+            name, email, password_hash, role, position, is_active,
+            assigned_owner_user_id, manager_user_id, created_at, updated_at
+         ) VALUES (
+            :name, :email, :password_hash, "staff", "Peer Staff", 1,
+            :owner_id, :manager_user_id, NOW(), NOW()
+         )',
+        [
+            'name' => $prefix . ' Peer Employee',
+            'email' => $test['peer_email'],
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            'owner_id' => $ownerId,
+            'manager_user_id' => $ownerId,
+        ]
+    );
+    $test['peer_user_id'] = Database::lastInsertId();
+
+    foreach ([
+        'mobile.access',
+        'storages.view',
+        'items.view',
+        'movements.view',
+        'movements.usage',
+        'movements.restock',
+        'handovers.view',
+        'handovers.create',
+        'handovers.request',
+        'handovers.close',
+    ] as $permission) {
         Database::execute(
             'INSERT INTO user_permissions (user_id, permission_key, created_by, created_at)
              VALUES (:user_id, :permission, :owner_id, NOW())',
@@ -301,7 +528,7 @@ try {
         'INSERT INTO mobile_user_access (
             user_id, enabled, can_usage, can_restock, can_transfer, can_handover, can_custody,
             direct_restock_enabled, created_by, updated_by, created_at, updated_at
-         ) VALUES (:user_id, 1, 1, 1, 0, 0, 0, 1, :created_by, :updated_by, NOW(), NOW())',
+         ) VALUES (:user_id, 1, 1, 1, 1, 1, 1, 1, :created_by, :updated_by, NOW(), NOW())',
         ['user_id' => $test['user_id'], 'created_by' => $ownerId, 'updated_by' => $ownerId]
     );
 
@@ -353,6 +580,47 @@ try {
         ['item_id' => $test['item_id'], 'storage_id' => $assignedStorageId]
     );
 
+    Database::execute(
+        'INSERT INTO handovers (
+            handover_number, source_storage_id, approver_user_id, recipient_name, recipient_user_id,
+            recipient_type, handover_purpose, issue_condition, usage_reporting_mode,
+            handover_mode, status, issued_at, receipt_reported_at, created_by, updated_by,
+            created_at, updated_at
+         ) VALUES (
+            :handover_number, :source_storage_id, :approver_user_id, :recipient_name, :recipient_user_id,
+            "staff", "temporary_use", "good", "operational_summary",
+            "direct", "delivered", NOW(), NOW(), :created_by, :updated_by,
+            NOW(), NOW()
+         )',
+        [
+            'handover_number' => $prefix . '-HDO',
+            'source_storage_id' => $assignedStorageId,
+            'approver_user_id' => $ownerId,
+            'recipient_name' => $prefix . ' Employee',
+            'recipient_user_id' => $test['user_id'],
+            'created_by' => $ownerId,
+            'updated_by' => $ownerId,
+        ]
+    );
+    $handoverId = Database::lastInsertId();
+    $test['handover_ids'][] = $handoverId;
+    Database::execute(
+        'INSERT INTO handover_lines (
+            handover_id, item_id, item_name, item_sku, unit, quantity_handed,
+            quantity_received, quantity_used, quantity_returned, created_at, updated_at
+         ) VALUES (
+            :handover_id, :item_id, :item_name, :item_sku, "pcs", 2,
+            2, 0, 0, NOW(), NOW()
+         )',
+        [
+            'handover_id' => $handoverId,
+            'item_id' => $test['item_id'],
+            'item_name' => $prefix . ' Item',
+            'item_sku' => $prefix . '-SKU',
+        ]
+    );
+    $handoverLineId = Database::lastInsertId();
+
     mobile_live_setting('mobile.enabled', '1');
     mobile_live_setting('mobile.manual_restock_enabled', '1');
     mobile_live_setting('mobile.require_usage_proof', '0');
@@ -389,6 +657,19 @@ try {
     );
     mobile_live_note('Authenticated current-password verification passed.');
 
+    mobile_live_test_handover_closeout(
+        $access,
+        $handoverId,
+        $handoverLineId,
+        (int) $test['item_id'],
+        $assignedStorageId
+    );
+    if (array_key_exists('closeout-only', $options)) {
+        mobile_live_cleanup();
+        mobile_live_note('PASS (closeout only)');
+        exit(0);
+    }
+
     $bootstrap = mobile_live_expect(mobile_live_http('GET', '/api/v1/bootstrap', null, $access), 200);
     $storageIds = array_map('intval', array_column((array) ($bootstrap['data']['storages'] ?? []), 'id'));
     mobile_live_assert(in_array($assignedStorageId, $storageIds, true), 'Assigned storage is missing from bootstrap.');
@@ -405,6 +686,77 @@ try {
     mobile_live_assert(in_array('other', $usageReasonCodes, true), 'Bootstrap usage reasons are missing Other.');
     $syncCursor = (int) ($bootstrap['meta']['sync_cursor'] ?? 0);
     mobile_live_note('Bootstrap storage isolation and server-owned usage reasons passed.');
+
+    $handoverRecipients = array_values(array_filter(
+        (array) ($bootstrap['data']['recipients'] ?? []),
+        'is_array'
+    ));
+    mobile_live_assert(
+        count($handoverRecipients) === 1
+        && (int) ($handoverRecipients[0]['id'] ?? 0) === (int) $test['user_id'],
+        'A staff bootstrap exposed another employee as a handover recipient.'
+    );
+    foreach (['storage_transfer', 'staff_custody'] as $forbiddenPurpose) {
+        mobile_live_expect(mobile_live_http('POST', '/api/v1/handovers', [
+            'client_operation_id' => $test['operation_prefix'] . 'staff-' . $forbiddenPurpose . '-guard',
+            'purpose' => $forbiddenPurpose,
+            'source_storage_id' => $assignedStorageId,
+            'destination_storage_id' => $forbiddenStorageId,
+            'recipient_user_id' => (int) $test['peer_user_id'],
+            'custody_review_date' => date('Y-m-d', strtotime('+30 days')),
+            'lines' => [[
+                'item_id' => (int) $test['item_id'],
+                'quantity' => 1,
+            ]],
+        ], $access), 403, 'forbidden');
+    }
+    $staffRequestBalance = mobile_live_balance((int) $test['item_id'], $assignedStorageId);
+    $staffRequestTotal = round((float) Database::scalar(
+        'SELECT current_quantity FROM items WHERE id = :id',
+        ['id' => $test['item_id']]
+    ), 2);
+    $staffRequest = mobile_live_expect(mobile_live_http('POST', '/api/v1/handovers', [
+        'client_operation_id' => $test['operation_prefix'] . 'staff-peer-guard',
+        'purpose' => 'temporary_use',
+        'source_storage_id' => $assignedStorageId,
+        'recipient_user_id' => (int) $test['peer_user_id'],
+        'lines' => [[
+            'item_id' => (int) $test['item_id'],
+            'quantity' => 1,
+            'expected_balance' => $staffRequestBalance,
+        ]],
+    ], $access), 201);
+    $staffRequestId = (int) ($staffRequest['data']['handover_id'] ?? 0);
+    $test['handover_ids'][] = $staffRequestId;
+    $staffRequestRecord = Database::fetch(
+        'SELECT recipient_user_id, created_by, handover_mode, status, issue_condition FROM handovers WHERE id = :id',
+        ['id' => $staffRequestId]
+    );
+    mobile_live_assert(
+        $staffRequestId > 0
+        && (int) ($staffRequestRecord['recipient_user_id'] ?? 0) === (int) $test['user_id']
+        && (int) ($staffRequestRecord['created_by'] ?? 0) === (int) $test['user_id']
+        && (string) ($staffRequestRecord['handover_mode'] ?? '') === 'request'
+        && (string) ($staffRequestRecord['status'] ?? '') === 'requested',
+        'A staff handover.create grant bypassed self-request enforcement.'
+    );
+    mobile_live_assert(
+        (string) ($staffRequestRecord['issue_condition'] ?? '') === 'good',
+        'A handover without an explicit issue condition did not retain the good default.'
+    );
+    mobile_live_assert(
+        (int) Database::scalar(
+            'SELECT COUNT(*) FROM inventory_movements WHERE context_type = "handover" AND context_id = :context_id',
+            ['context_id' => $staffRequestId]
+        ) === 0
+        && mobile_live_balance((int) $test['item_id'], $assignedStorageId) === $staffRequestBalance
+        && round((float) Database::scalar(
+            'SELECT current_quantity FROM items WHERE id = :id',
+            ['id' => $test['item_id']]
+        ), 2) === $staffRequestTotal,
+        'A staff self-request changed stock before approval.'
+    );
+    mobile_live_note('Staff self-request enforcement resisted direct-create, transfer, and custody grants.');
 
     $lookup = mobile_live_expect(mobile_live_http(
         'GET',
@@ -490,6 +842,59 @@ try {
     mobile_live_note('Usage and idempotent retry passed.');
 
     $expectedBalance = 18.0;
+    $flutterBatchPayload = [
+        'client_operation_id' => $test['operation_prefix'] . 'flutter-wristband-batch',
+        'lines' => [[
+            'type' => 'usage',
+            'item_id' => (int) $test['item_id'],
+            'storage_id' => $assignedStorageId,
+            'input_quantity' => 1,
+            'package_preset_id' => null,
+            'expected_balance' => $expectedBalance,
+            'reason' => 'online',
+            'custom_reason' => null,
+            'notes' => 'Exact Flutter wristband usage payload',
+        ]],
+    ];
+    $flutterBatch = mobile_live_expect(
+        mobile_live_http('POST', '/api/v1/movements/batch', $flutterBatchPayload, $access),
+        201
+    );
+    $expectedBalance -= 1;
+    mobile_live_assert(
+        mobile_live_balance((int) $test['item_id'], $assignedStorageId) === $expectedBalance,
+        'The exact Flutter wristband batch payload did not deduct stock.'
+    );
+    mobile_live_assert(
+        (float) ($flutterBatch['data']['lines'][0]['storage_balance'] ?? -1) === $expectedBalance,
+        'The Flutter batch response omitted its line balance.'
+    );
+    mobile_live_assert(
+        count((array) ($flutterBatch['data']['balance_updates'] ?? [])) === 1,
+        'The Flutter batch response omitted its authoritative balance update.'
+    );
+    mobile_live_assert(
+        (int) ($flutterBatch['data']['sync_cursor'] ?? 0) > $syncCursor,
+        'The Flutter batch response omitted its sync cursor.'
+    );
+    $flutterBatchRetry = mobile_live_expect(
+        mobile_live_http('POST', '/api/v1/movements/batch', $flutterBatchPayload, $access),
+        201
+    );
+    mobile_live_assert(
+        (int) ($flutterBatchRetry['data']['operation_id'] ?? 0) === (int) ($flutterBatch['data']['operation_id'] ?? -1),
+        'The exact Flutter batch retry returned a different operation.'
+    );
+    mobile_live_assert(
+        (int) ($flutterBatchRetry['data']['lines'][0]['movement_id'] ?? 0) === (int) ($flutterBatch['data']['lines'][0]['movement_id'] ?? -1),
+        'The exact Flutter batch retry returned a different movement.'
+    );
+    mobile_live_assert(
+        mobile_live_balance((int) $test['item_id'], $assignedStorageId) === $expectedBalance,
+        'The exact Flutter batch retry deducted stock twice.'
+    );
+    mobile_live_note('Exact Flutter wristband batch payload and idempotent retry passed.');
+
     foreach ($usageReasons as $reasonIndex => $reason) {
         $reasonCode = (string) ($reason['code'] ?? '');
         mobile_live_assert($reasonCode !== '', 'Bootstrap returned an empty usage reason code.');

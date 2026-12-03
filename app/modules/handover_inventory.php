@@ -139,7 +139,7 @@ function cancel_handover_inventory(array $handover, array $lines, int $performed
             $quantity = handover_line_held_quantity($line);
         } else {
             $quantity = $status === 'delivered'
-                ? round((float) (($line['quantity_received'] ?? 0) ?: ($line['quantity_handed'] ?? 0)), 2)
+                ? handover_active_quantity($line)
                 : round((float) ($line['quantity_handed'] ?? 0), 2);
         }
 

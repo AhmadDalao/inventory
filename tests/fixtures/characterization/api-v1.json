@@ -224,6 +224,7 @@
         "handler": "handle_mobile_api_handover_closeout",
         "documented_responses": [
             "200",
+            "409",
             "422"
         ]
     },
@@ -262,7 +263,8 @@
         "path": "/api/v1/handovers/{id}/cancel",
         "handler": "handle_mobile_api_handover_cancel",
         "documented_responses": [
-            "200"
+            "200",
+            "409"
         ]
     },
     {

@@ -1,6 +1,7 @@
 {
     "require": {
         "bacon/bacon-qr-code": "2.0.8",
-        "picqer/php-barcode-generator": "2.4.0"
+        "picqer/php-barcode-generator": "2.4.0",
+        "mpdf/mpdf": "^8.2"
     }
 }

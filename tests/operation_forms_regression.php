@@ -53,13 +53,13 @@ $stockBefore = Database::fetchAll('SELECT * FROM item_storage_balances ORDER BY 
 $movementsBefore = (int) Database::scalar('SELECT COUNT(*) FROM inventory_movements');
 
 try {
-    foreach (['issuer' => 'owner', 'recipient' => 'staff', 'outsider' => 'staff'] as $name => $role) {
+    foreach (['issuer' => 'owner', 'recipient' => 'admin', 'outsider' => 'staff'] as $name => $role) {
         $email = strtolower($prefix . '-' . $name) . '@example.test';
         Database::execute('INSERT INTO users (name, email, password_hash, role, is_active, created_at, updated_at) VALUES (:name, :email, :hash, :role, 1, NOW(), NOW())', [
             'name' => $prefix . ' ' . $name, 'email' => $email, 'hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => $role,
         ]);
         $users[$name] = Database::lastInsertId();
-        if ($role !== 'owner') {
+        if ($name === 'outsider') {
             save_user_permissions($users[$name], ['forms.view']);
         }
         $cookies[$name] = tempnam(sys_get_temp_dir(), 'forms-cookie-');
@@ -71,6 +71,7 @@ try {
     forms_assert(forms_request($cookies['anonymous'], 'GET', '/forms')['status'] === 302, 'Anonymous forms access must require login.');
     $create = forms_request($cookies['issuer'], 'GET', '/forms/create');
     forms_assert($create['status'] === 200, 'Create form did not load.');
+    forms_assert(str_contains($create['body'], $prefix . ' recipient'), 'Active admin must be selectable without a general Forms grant.');
     forms_assert(forms_field($create['body'], 'operating_date') === date('Y-m-d'), 'Operating date must default to today.');
     $data = ['_token' => forms_field($create['body'], '_token'), 'submission_token' => forms_field($create['body'], 'submission_token'),
         'operating_date' => '2026-12-15', 'coordinator_name' => $prefix . ' <script>alert(1)</script>',
@@ -96,11 +97,16 @@ try {
     $download = forms_request($cookies['recipient'], 'GET', '/forms/' . $id . '/download');
     forms_assert($download['status'] === 200 && str_starts_with($download['body'], 'PK') && str_contains(strtolower($download['headers']), 'attachment;'), 'Original Word download must work.');
     $originalHash = hash('sha256', $download['body']);
+    $pdf = forms_request($cookies['recipient'], 'GET', '/forms/' . $id . '/pdf');
+    forms_assert($pdf['status'] === 200 && str_starts_with($pdf['body'], '%PDF-') && str_contains($pdf['headers'], 'application/pdf'), 'Assigned admin must be able to download a real signing PDF.');
+    forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/pdf')['status'] === 404, 'Unrelated users must not download the PDF.');
+    forms_assert(forms_request($cookies['anonymous'], 'GET', '/forms/' . $id . '/pdf')['status'] === 302, 'Signing PDF must require login.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/download')['status'] === 404, 'Unrelated users must not download the form.');
     forms_assert((int) Database::scalar('SELECT COUNT(*) FROM notifications WHERE entity_type = "operation_form" AND entity_id = :id AND user_id = :recipient', ['id' => $id, 'recipient' => $users['recipient']]) === 1, 'Recipient must receive an issuance notification once.');
 
     $recipientPage = forms_request($cookies['recipient'], 'GET', '/forms/' . $id);
     $recipientToken = forms_field($recipientPage['body'], '_token');
+    forms_assert(forms_request($cookies['recipient'], 'POST', '/forms/' . $id . '/reschedule', ['_token' => $recipientToken, 'operating_date' => '2026-12-17'])['status'] === 403, 'Assignee must not change the operating date.');
     $badFile = tempnam(sys_get_temp_dir(), 'forms-invalid-');
     $temporaryFiles[] = $badFile;
     file_put_contents($badFile, '<?php echo "not an image";');
@@ -125,6 +131,17 @@ try {
     forms_assert(str_contains(strtolower(forms_request($cookies['recipient'], 'GET', $documentPath . '?download=1')['headers']), 'attachment;'), 'Signed download must use attachment headers.');
     forms_assert((int) Database::scalar('SELECT COUNT(*) FROM notifications WHERE notification_type = "operation_form.signed" AND user_id = :issuer', ['issuer' => $users['issuer']]) === 2, 'Issuer must be notified when a signed copy is returned.');
     forms_assert(hash('sha256', forms_request($cookies['issuer'], 'GET', '/forms/' . $id . '/download')['body']) === $originalHash, 'Signed returns must not change the issued Word copy.');
+    $confirmPath = '/forms/' . $id . '/documents/' . $documents[1]['id'] . '/confirm';
+    forms_assert(forms_request($cookies['recipient'], 'POST', $confirmPath, ['_token' => $recipientToken])['status'] === 403, 'Assignees submit but cannot verify their own signed copy.');
+    forms_request($cookies['issuer'], 'POST', $documentPath . '/confirm', ['_token' => $data['_token']]);
+    forms_assert(operation_form_latest_signed($id)['confirmed_at'] === null, 'Confirming an outdated copy must not affect the latest upload.');
+    foreach ([1, 2] as $attempt) {
+        forms_request($cookies['issuer'], 'POST', $confirmPath, ['_token' => $data['_token']]);
+    }
+    forms_assert((int) operation_form_latest_signed($id)['confirmed_by'] === $users['issuer'], 'Owner must be able to confirm the latest signed copy.');
+    forms_assert((int) Database::scalar('SELECT COUNT(*) FROM activity_logs WHERE action = "operation_form.confirmed" AND entity_id = :id', ['id' => $id]) === 1, 'Confirmation retry must not duplicate the audit record.');
+    forms_request($cookies['issuer'], 'POST', '/forms/' . $id . '/reschedule', ['_token' => $data['_token'], 'operating_date' => '2026-12-17']);
+    forms_assert(empty(Database::scalar('SELECT superseded_by FROM operation_forms WHERE id = :id', ['id' => $id])), 'A returned form cannot be rescheduled.');
 
     $blankPage = forms_request($cookies['issuer'], 'GET', '/forms/create');
     forms_request($cookies['issuer'], 'POST', '/forms/create', ['_token' => forms_field($blankPage['body'], '_token'), 'submission_token' => forms_field($blankPage['body'], 'submission_token'), 'operating_date' => '2026-12-16']);
@@ -133,6 +150,18 @@ try {
     forms_assert($blankForm['order_number'] !== $form['order_number'], 'A new issue date must create a distinct order.');
     forms_assert(forms_request($cookies['issuer'], 'GET', '/forms/' . $blankForm['id'] . '/documents/' . $document['id'])['status'] === 404, 'A signed file cannot be accessed through a different form.');
     forms_assert(forms_request($cookies['recipient'], 'GET', '/forms/create')['status'] === 302, 'View permission must not grant issuance.');
+    $reschedulePath = '/forms/' . $blankForm['id'] . '/reschedule';
+    foreach ([1, 2] as $attempt) {
+        forms_request($cookies['issuer'], 'POST', $reschedulePath, ['_token' => $data['_token'], 'operating_date' => '2026-12-17']);
+    }
+    $replacementId = (int) Database::scalar('SELECT superseded_by FROM operation_forms WHERE id = :id', ['id' => $blankForm['id']]);
+    $replacement = Database::fetch('SELECT * FROM operation_forms WHERE id = :id', ['id' => $replacementId]);
+    forms_assert($replacement !== null && $replacement['operating_date'] === '2026-12-17' && $replacement['coordinator_name'] === null, 'Reschedule must save a distinct replacement preserving blank fields.');
+    forms_assert((int) Database::scalar('SELECT COUNT(*) FROM operation_forms WHERE created_by = :id', ['id' => $users['issuer']]) === 3, 'Reschedule retry must not add a second replacement.');
+    forms_assert(forms_request($cookies['issuer'], 'GET', '/forms/' . $blankForm['id'] . '/pdf')['status'] === 410, 'Replaced orders must not offer a signing PDF.');
+    forms_assert(forms_request($cookies['issuer'], 'POST', '/forms/' . $blankForm['id'] . '/signed', ['_token' => $data['_token'], 'signed_copy' => new CURLFile($image, 'image/png', 'signed.png')])['status'] === 403, 'Replaced orders must reject signed uploads.');
+    $ownerUpload = forms_request($cookies['issuer'], 'POST', '/forms/' . $replacementId . '/signed', ['_token' => $data['_token'], 'signed_copy' => new CURLFile($image, 'image/png', 'signed.png')]);
+    forms_assert($ownerUpload['status'] === 302 && (int) operation_form_latest_signed($replacementId)['uploaded_by'] === $users['issuer'], 'Owner must be able to return a signed form directly.');
     $documentCount = (int) Database::scalar('SELECT COUNT(*) FROM operation_form_documents');
     forms_assert(backup_validate_operation_form_documents(Database::connection(), base_path()) === $documentCount, 'Recovery validation must include original forms and signed copies.');
     $proofPath = workflow_document_path($document['stored_filename']);
@@ -149,7 +178,7 @@ try {
     forms_assert($missingRejected, 'A missing signed copy must block backup/restore verification.');
     forms_assert(Database::fetchAll('SELECT * FROM item_storage_balances ORDER BY id') === $stockBefore, 'Forms must not change storage balances.');
     forms_assert((int) Database::scalar('SELECT COUNT(*) FROM inventory_movements') === $movementsBefore, 'Forms must not create stock movements.');
-    echo "[operation-forms-regression] PASS (issue, immutable fields, retry safety, blank form, Word, signed return, notifications, CSRF, isolation, unchanged stock)\n";
+    echo "[operation-forms-regression] PASS (PDF, admin assignment, signed return, Owner confirmation, reschedule, retry safety, isolation, unchanged stock)\n";
 } finally {
     if ($users !== []) {
         $ids = implode(',', array_map('intval', $users));

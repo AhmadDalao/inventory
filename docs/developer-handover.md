@@ -24,6 +24,8 @@ Current as-built architecture: [`docs/current-architecture.md`](current-architec
 
 DJ operating forms, permissions, protected signed returns, and template maintenance: [`docs/operation-forms.md`](operation-forms.md). Forms is web-only and changes no stock or Flutter workflow.
 
+Open handovers can be rescheduled by the issuer without changing stock, issued timestamps, or the wristband API session window. A storage owner with handover-creation permission (or the Owner) may top up a delivered temporary-use handover before closeout submission. Record only stock that was physically handed to the same receiver. Each top-up reserves stock through the existing movement service and appends a received line under the same handover, including when the SKU already exists. The receiver reports one operational reconciliation per unit. Reload web or mobile detail if stock was added while the closeout was open. Custody and storage transfers do not support top-ups.
+
 Step 1-2 safety evidence: [`docs/baseline/safety-baseline-2026-09-02.md`](baseline/safety-baseline-2026-09-02.md)
 
 The current safety-baseline parent is `1f6e93f6946f6e2b00343c33854272d3caa99d59`. It includes the dashboard-layout, department-persistence, and user-directory fixes and must not be reset to the older system-report commit.
@@ -41,7 +43,7 @@ The refactor keeps behavior unchanged and introduces a domain loader:
 - `app/Maintenance.php` is the schema/bootstrap orchestrator. Boot setup, reusable schema helpers, schema-current checks, backfills, and permission seed routines live under `app/maintenance/`.
 - Old aggregate files now only load `app/modules.php` for compatibility, or load their focused child modules when included directly by older tooling.
 - Existing route handler function names are preserved.
-- This production-compatible manifest contains 13 domain groups and 173 eagerly loaded modules. There are 279 physical files under `app/modules/`; compatibility and directly included files are not all manifest entries. Newer position-template work on `main` is not part of this release.
+- This production-compatible manifest contains 13 domain groups and 174 eagerly loaded modules. There are 280 physical files under `app/modules/`; compatibility and directly included files are not all manifest entries. Newer position-template work on `main` is not part of this release.
 
 Do not add new code to these compatibility loaders:
 

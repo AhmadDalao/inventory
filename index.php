@@ -842,4 +842,21 @@ $router->get('/forms/{id}/documents/{document_id}', static function (array $para
     handle_operation_forms_document($params);
 });
 
+$router->get('/forms/{id}/pdf', static function (array $params): void {
+    handle_operation_forms_pdf($params);
+});
+$router->post('/forms/{id}/reschedule', static function (array $params): void {
+    handle_operation_forms_reschedule($params);
+});
+$router->post('/forms/{id}/documents/{document_id}/confirm', static function (array $params): void {
+    handle_operation_forms_confirm_signed($params);
+});
+
+$router->post('/handovers/{id}/reschedule', static function (array $params): void {
+    handle_handovers_reschedule_submit($params);
+});
+$router->post('/handovers/{id}/top-up', static function (array $params): void {
+    handle_handovers_top_up_submit($params);
+});
+
 $router->dispatch(request_method(), request_path());

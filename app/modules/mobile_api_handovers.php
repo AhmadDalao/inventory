@@ -677,6 +677,15 @@ function mobile_api_handover_delete_uncommitted_proof(?array $proof): void
     }
 }
 
+function mobile_api_assert_handover_snapshot(array $handover, array $lines): void
+{
+    try {
+        handover_lock_snapshot($handover, $lines);
+    } catch (DomainException $exception) {
+        throw new MobileApiException('handover_changed', $exception->getMessage(), 409);
+    }
+}
+
 function handle_mobile_api_handover_receive(array $params): void
 {
     mobile_api_run(function () use ($params): void {
@@ -696,6 +705,7 @@ function handle_mobile_api_handover_receive(array $params): void
         $proof = mobile_api_handover_store_proof($handover, 'receipt_report', (int) $session['user_id']);
         try {
             $result = mobile_api_operation($session, 'handover.receive', $payload, function (int $ledgerId) use ($session, $handover, $lines, $updates, $hasVariance, $payload, $proof): array {
+                mobile_api_assert_handover_snapshot($handover, $lines);
                 foreach ($updates as $update) {
                     Database::execute('UPDATE handover_lines SET quantity_received = :quantity, updated_at = NOW() WHERE id = :id', ['quantity' => (float) $update['received'], 'id' => (int) $update['line_id']]);
                 }
@@ -754,6 +764,7 @@ function handle_mobile_api_handover_confirm_receipt(array $params): void
             throw new MobileApiException('validation_failed', implode(' ', array_unique($errors)), 422);
         }
         $result = mobile_api_operation($session, 'handover.confirm_receipt', $payload, function (int $ledgerId) use ($session, $handover, $lines, $updates, $payload): array {
+            mobile_api_assert_handover_snapshot($handover, $lines);
             reconcile_handover_receipt_inventory($handover, $updates, (int) $session['user_id'], 'Mobile issuer receipt confirmation', !handover_is_storage_transfer($handover));
             foreach ($updates as $update) {
                 Database::execute('UPDATE handover_lines SET quantity_received = :quantity, updated_at = NOW() WHERE id = :id', ['quantity' => (float) $update['received'], 'id' => (int) $update['line_id']]);
@@ -814,7 +825,11 @@ function handle_mobile_api_handover_closeout(array $params): void
         $handover = mobile_api_handover_fetch((int) $params['id']);
         mobile_api_require_handover_action($session, $handover, 'report_closeout');
         $lines = handover_lines((int) $handover['id']);
-        [$lineUpdates, $lineErrors] = build_handover_operational_line_updates($lines, mobile_api_line_quantity_map($payload, 'returned_quantities'));
+        $returned = mobile_api_line_quantity_map($payload, 'returned_quantities');
+        if (array_diff(array_column($lines, 'id'), array_keys($returned)) !== []) {
+            throw new MobileApiException('handover_changed', 'Refresh the handover to review all received items before reporting returns.', 409);
+        }
+        [$lineUpdates, $lineErrors] = build_handover_operational_line_updates($lines, $returned);
         [$reconciliations, $reconciliationErrors] = build_handover_reconciliation_payloads($lines, $lineUpdates, $payload['reconciliations'] ?? [], false);
         $errors = array_merge($lineErrors, $reconciliationErrors);
         if ($errors !== []) {
@@ -822,7 +837,8 @@ function handle_mobile_api_handover_closeout(array $params): void
         }
         $proof = mobile_api_handover_store_proof($handover, 'closeout_report', (int) $session['user_id']);
         try {
-            $result = mobile_api_operation($session, 'handover.closeout', $payload, function (int $ledgerId) use ($session, $handover, $lineUpdates, $reconciliations, $payload, $proof): array {
+            $result = mobile_api_operation($session, 'handover.closeout', $payload, function (int $ledgerId) use ($session, $handover, $lines, $lineUpdates, $reconciliations, $payload, $proof): array {
+                mobile_api_assert_handover_snapshot($handover, $lines);
                 foreach ($lineUpdates as $update) {
                     Database::execute('UPDATE handover_lines SET quantity_used = :used, quantity_returned = :returned, updated_at = NOW() WHERE id = :id', ['used' => (float) $update['used'], 'returned' => (float) $update['returned'], 'id' => (int) $update['line_id']]);
                 }
@@ -871,7 +887,8 @@ function handle_mobile_api_handover_approve_closeout(array $params): void
         if ($errors !== []) {
             throw new MobileApiException('validation_failed', implode(' ', array_unique($errors)), 422);
         }
-        $result = mobile_api_operation($session, 'handover.approve_closeout', $payload, function (int $ledgerId) use ($session, $handover, $lineUpdates, $reconciliations, $payload): array {
+        $result = mobile_api_operation($session, 'handover.approve_closeout', $payload, function (int $ledgerId) use ($session, $handover, $lines, $lineUpdates, $reconciliations, $payload): array {
+            mobile_api_assert_handover_snapshot($handover, $lines);
             foreach ($lineUpdates as $update) {
                 Database::execute('UPDATE handover_lines SET quantity_used = :used, quantity_returned = :returned, updated_at = NOW() WHERE id = :id', ['used' => (float) $update['used'], 'returned' => (float) $update['returned'], 'id' => (int) $update['line_id']]);
             }
@@ -981,6 +998,7 @@ function handle_mobile_api_handover_cancel(array $params): void
         $payload = mobile_api_json_input();
         $lines = handover_lines((int) $handover['id']);
         $result = mobile_api_operation($session, 'handover.cancel', $payload, function (int $ledgerId) use ($session, $handover, $lines, $payload): array {
+            mobile_api_assert_handover_snapshot($handover, $lines);
             cancel_handover_inventory($handover, $lines, (int) $session['user_id']);
             Database::execute(
                 'UPDATE handovers

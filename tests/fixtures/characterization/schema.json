@@ -4447,6 +4447,15 @@
             "extra": ""
         },
         {
+            "table_name": "operation_forms",
+            "column_name": "superseded_by",
+            "ordinal_position": 13,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
             "table_name": "operation_form_documents",
             "column_name": "id",
             "ordinal_position": 1,
@@ -4525,6 +4534,24 @@
             "column_type": "datetime",
             "is_nullable": "NO",
             "column_default": null,
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "confirmed_by",
+            "ordinal_position": 10,
+            "column_type": "bigint(20) unsigned",
+            "is_nullable": "YES",
+            "column_default": "NULL",
+            "extra": ""
+        },
+        {
+            "table_name": "operation_form_documents",
+            "column_name": "confirmed_at",
+            "ordinal_position": 11,
+            "column_type": "datetime",
+            "is_nullable": "YES",
+            "column_default": "NULL",
             "extra": ""
         },
         {

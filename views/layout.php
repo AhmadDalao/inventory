@@ -84,7 +84,7 @@ if (brand_custom_logo_asset() !== null) {
                 <?php if (!Auth::isStaff() && Auth::hasPermission('purchases.view')): ?>
                     <a class="nav-link <?= active_route('/purchases', true) ?>" href="<?= e(url('/purchases')) ?>"><?= ui_icon('purchases') ?><span><?= e(site_setting('nav.purchases', 'Purchases')) ?></span></a>
                 <?php endif; ?>
-                <?php if (Auth::hasPermission('forms.view')): ?>
+                <?php if (operation_forms_can_access()): ?>
                     <a class="nav-link <?= active_route('/forms', true) ?>" href="<?= e(url('/forms')) ?>"><?= ui_icon('files') ?><span>Forms</span></a>
                 <?php endif; ?>
                 <?php if (!Auth::isStaff() && reports_can_access()): ?>

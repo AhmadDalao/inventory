@@ -98,6 +98,7 @@
             "workflow_core",
             "workflow_filters",
             "handover_inventory",
+            "handover_open_actions",
             "signoff"
         ],
         "requests": [
@@ -201,7 +202,7 @@
         ]
     },
     "group_count": 13,
-    "module_count": 173,
+    "module_count": 174,
     "loaded_modules": [
         "core",
         "frontend_assets",
@@ -290,6 +291,7 @@
         "workflow_core",
         "workflow_filters",
         "handover_inventory",
+        "handover_open_actions",
         "signoff",
         "request_support",
         "request_pages",

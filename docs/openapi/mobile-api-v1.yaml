@@ -322,6 +322,7 @@ paths:
               $ref: '#/components/schemas/MultipartPayload'
       responses:
         '200': { $ref: '#/components/responses/Success' }
+        '409': { description: The handover changed while saving. Reload its current lines and status before submitting. }
         '422': { $ref: '#/components/responses/ValidationError' }
   /handovers/{id}/approve-closeout:
     post:
@@ -378,6 +379,7 @@ paths:
             schema: { $ref: '#/components/schemas/OperationRequest' }
       responses:
         '200': { $ref: '#/components/responses/Success' }
+        '409': { description: The handover changed while cancelling. Reload it before retrying. }
   /handovers/{id}/custody-returns:
     post:
       tags: [Custody]

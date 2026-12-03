@@ -8,12 +8,12 @@ This document describes the production-compatible safety baseline plus Forms. It
 
 | Area | Current count |
 |---|---:|
-| Routes in `index.php` | 271 |
+| Routes in `index.php` | 276 |
 | `/api/v1` routes | 31 |
-| Route methods | 122 GET, 149 POST |
+| Route methods | 123 GET, 153 POST |
 | Manifest groups | 13 |
-| Eagerly loaded modules | 173 |
-| Physical `app/modules/*.php` files | 279 |
+| Eagerly loaded modules | 174 |
+| Physical `app/modules/*.php` files | 280 |
 | PHP views | 67 |
 | JavaScript modules under `assets/js` | 35 |
 | Registered CSS files | 21 |
@@ -41,7 +41,7 @@ Apache routes non-file requests through `.htaccess` to `index.php`; local develo
 
 ## PHP Module Graph
 
-`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 173 modules in order. The groups are:
+`app/module_manifest.php` is the ordered dependency graph. `app/modules.php` flattens its 13 groups, rejects duplicates/missing files, and requires 174 modules in order. The groups are:
 
 1. `core`
 2. `inventory`
