@@ -24,7 +24,7 @@ DJ operating forms, issuance, protected signed returns, permissions, and print/t
 
 Open handovers can be rescheduled by the issuer without changing stock, issued timestamps, or the wristband API session window. A storage owner with handover-creation permission (or the Owner) may top up a delivered temporary-use handover before closeout submission. Record only stock that was physically handed to the same receiver. Each top-up reserves stock through the existing movement service and appends a received line under the same handover, including when the SKU already exists. The receiver enters returns for each line and reports one operational reconciliation per unit. Stale web/mobile submissions cannot omit the new line; reload the handover before submitting. Custody and storage transfers do not support this top-up action.
 
-Forms deployment evidence: [`docs/release-2026-12-03-forms.md`](release-2026-12-03-forms.md). Production uses `codex/forms-production-20261203`; `main` includes newer, undeployed position-template work. Review the actual deployed baseline before preparing the next release.
+Production uses `codex/forms-handover-followup` for [signing PDF and handover updates](release-2026-12-03-signing-top-ups.md), built on the [initial Forms release](release-2026-12-03-forms.md). Main still includes undeployed position-template work. Review the actual deployed baseline before preparing the next release.
 
 Step 1-2 safety evidence: [`docs/baseline/safety-baseline-2026-09-02.md`](baseline/safety-baseline-2026-09-02.md)
 
