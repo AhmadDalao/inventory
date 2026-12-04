@@ -85,6 +85,7 @@ try {
     $id = (int) $form['id'];
     $show = forms_request($cookies['issuer'], 'GET', '/forms/' . $id);
     forms_assert($show['status'] === 200 && str_contains($show['body'], 'readonly class="operation-form-locked"'), 'Saved order/date must be read-only.');
+    forms_assert(substr_count($show['body'], 'class="operation-form-sheet-logo"') === 2, 'The official logo must appear on both print-preview pages.');
     forms_assert(!str_contains($show['body'], '<script>alert(1)</script>'), 'Coordinator values must be escaped in HTML.');
     forms_assert(forms_request($cookies['recipient'], 'GET', '/forms/' . $id)['status'] === 200, 'Assigned recipient must see the form.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id)['status'] === 404, 'Unrelated staff must not see the form.');
@@ -99,6 +100,9 @@ try {
     $originalHash = hash('sha256', $download['body']);
     $pdf = forms_request($cookies['recipient'], 'GET', '/forms/' . $id . '/pdf');
     forms_assert($pdf['status'] === 200 && str_starts_with($pdf['body'], '%PDF-') && str_contains($pdf['headers'], 'application/pdf'), 'Assigned admin must be able to download a real signing PDF.');
+    [$logoWidth, $logoHeight] = getimagesize(kona_official_logo_path());
+    forms_assert(preg_match_all('~/Type\s*/Page\b~', $pdf['body']) === 2
+        && preg_match('~/Width\s+' . $logoWidth . '\s+/Height\s+' . $logoHeight . '\b~', $pdf['body']) === 1, 'Signing PDF must remain two pages and embed the official logo.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/pdf')['status'] === 404, 'Unrelated users must not download the PDF.');
     forms_assert(forms_request($cookies['anonymous'], 'GET', '/forms/' . $id . '/pdf')['status'] === 302, 'Signing PDF must require login.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/download')['status'] === 404, 'Unrelated users must not download the form.');
