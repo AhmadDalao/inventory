@@ -1,5 +1,8 @@
 <section class="page-head">
-    <div class="page-head-copy"><p class="eyebrow">Forms</p><h3 class="page-head-title">Issue DJ Operating Form</h3></div>
+    <div class="page-head-copy">
+        <img class="operation-form-heading-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
+        <p class="eyebrow">Forms</p><h3 class="page-head-title">Issue DJ Operating Form</h3>
+    </div>
     <a class="ghost-button" href="<?= e(url('/forms')) ?>"><?= ui_icon('back') ?><span>Back</span></a>
 </section>
 <section class="panel operation-form-editor">

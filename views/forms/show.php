@@ -1,6 +1,9 @@
 <?php $values = operation_form_print_values($form); ?>
 <section class="page-head no-print">
-    <div class="page-head-copy"><p class="eyebrow">Forms · DJ Operating Form</p><h3 class="page-head-title"><?= e($form['order_number']) ?></h3></div>
+    <div class="page-head-copy">
+        <img class="operation-form-heading-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
+        <p class="eyebrow">Forms · DJ Operating Form</p><h3 class="page-head-title"><?= e($form['order_number']) ?></h3>
+    </div>
     <div class="page-actions">
         <a class="ghost-button" href="<?= e(url('/forms')) ?>"><?= ui_icon('back') ?><span>All forms</span></a>
         <a class="ghost-button" href="<?= e(url('/forms/' . $form['id'] . '/download')) ?>"><?= ui_icon('export') ?><span>Download Word</span></a>
@@ -34,12 +37,14 @@
 <div class="operation-form-pages" aria-label="Operating form print preview">
     <figure class="operation-form-sheet" dir="rtl">
         <img src="<?= e(asset_url('images/forms/dj-operating-1.png')) ?>" alt="Page 1: Arabic DJ operating instructions and agreement" width="1414" height="2000">
+        <img class="operation-form-sheet-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
         <?php foreach ($values as $key => $value): ?>
             <span class="operation-form-value operation-form-value-<?= e($key) ?>" dir="auto"><?= e($value) ?></span>
         <?php endforeach; ?>
     </figure>
     <figure class="operation-form-sheet">
         <img src="<?= e(asset_url('images/forms/dj-operating-2.png')) ?>" alt="Page 2: equipment condition checklist, handwritten signatures, and receipt / delivery times" width="1414" height="2000">
+        <img class="operation-form-sheet-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
     </figure>
 </div>
 <?php endif; ?>

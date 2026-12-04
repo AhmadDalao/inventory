@@ -18,8 +18,14 @@ function operation_form_pdf_payload(array $form): string
 {
     $pdf = new \Mpdf\Mpdf(['format' => 'A4', 'default_font' => 'dejavusans', 'tempDir' => base_path('storage/tmp/forms-pdf')]);
     $pdf->SetTitle((string) $form['order_number']);
-    $pdf->AddPage();
-    $pdf->Image(base_path('assets/images/forms/dj-operating-1.png'), 0, 0, 210, 297);
+    $addPage = static function (int $page) use ($pdf): void {
+        $pdf->AddPage();
+        $pdf->Image(base_path('assets/images/forms/dj-operating-' . $page . '.png'), 0, 0, 210, 297);
+        $pdf->SetFillColor(255, 255, 255);
+        $pdf->Rect(69, 4, 42, 11.7, 'F');
+        $pdf->Image(kona_official_logo_path(), 71, 5, 38);
+    };
+    $addPage(1);
     $slots = [
         'order' => [91, 29.4, 53], 'date' => [9.7, 29.4, 49],
         'coordinator' => [91, 36.4, 53], 'identity' => [9.7, 36.4, 49],
@@ -33,8 +39,7 @@ function operation_form_pdf_payload(array $form): string
         $direction = preg_match('/\p{Arabic}/u', $value) ? 'rtl' : 'ltr';
         $pdf->WriteFixedPosHTML('<div dir="' . $direction . '" style="text-align:center;font-size:9pt">' . e($value) . '</div>', $x, $y, $width, 6.5, 'auto');
     }
-    $pdf->AddPage();
-    $pdf->Image(base_path('assets/images/forms/dj-operating-2.png'), 0, 0, 210, 297);
+    $addPage(2);
     return $pdf->Output('', 'S');
 }
 
