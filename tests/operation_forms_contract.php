@@ -21,12 +21,6 @@ foreach ([['operating_date' => '2026-02-30'], ['time_from' => '25:00'], ['time_t
     assert_operation_form(operation_form_input_errors(array_replace($blank, $invalid)) !== [], 'Invalid operating form input was accepted.');
 }
 assert_operation_form(operation_form_input_errors($blank + ['time_from' => '23:00', 'time_to' => '02:00']) === [], 'Overnight operating shifts are valid.');
-foreach ([1, 2] as $page) {
-    $image = getimagesize(base_path('assets/images/forms/dj-operating-' . $page . '.png'));
-    assert_operation_form($image !== false && $image[0] === 1414 && $image[1] === 2000, 'Both original print pages must be present.');
-}
-$stylesheet = file_get_contents(base_path('assets/css/domains/forms.css'));
-assert_operation_form(str_contains($stylesheet, '@page operation-form') && !preg_match('/@page\s*\{/', $stylesheet), 'Forms must use a named print page, never change printing for other modules.');
 
 $values = $blank + ['coordinator_name' => 'أحمد علي & <DJ>', 'identity_number' => '1234567890', 'time_from' => '18:30', 'time_to' => '23:45', 'daily_rate' => '500.50'];
 $path = tempnam(sys_get_temp_dir(), 'kona-form-');
@@ -34,7 +28,7 @@ try {
     generate_operation_form_docx($values, $path);
     $template = new ZipArchive();
     $generated = new ZipArchive();
-    assert_operation_form($template->open(base_path('app/templates/forms/dj-operating.docx')) === true, 'Template must open.');
+    assert_operation_form($template->open(base_path('app/templates/forms/dj-operating-arial.docx')) === true, 'Template must open.');
     assert_operation_form($generated->open($path) === true, 'Generated Word form must open.');
     assert_operation_form($template->numFiles === $generated->numFiles, 'No template parts may be removed.');
     for ($index = 0; $index < $template->numFiles; $index++) {
@@ -55,6 +49,9 @@ try {
     foreach (operation_form_print_values($values) as $value) {
         assert_operation_form(str_contains($output->textContent, $value), 'Generated form is missing a header value.');
     }
+    assert_operation_form(!str_contains($output->textContent, '{{'), 'No field markers may remain in the editable order.');
+    assert_operation_form($outputPath->query('//w:rFonts[@w:ascii="Arial" and @w:cs="Arial"]')->length > 0
+        && $outputPath->query('//w:rFonts[@w:ascii and @w:ascii!="Arial"]')->length === 0, 'Order text must use Arial for both scripts.');
     foreach ([$sourcePath, $outputPath] as $xpath) {
         $firstTable = $xpath->query('(/w:document/w:body/w:tbl)[1]')->item(0);
         $firstTable->parentNode->removeChild($firstTable);

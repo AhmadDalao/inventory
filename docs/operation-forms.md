@@ -6,9 +6,9 @@ Implemented: 2026-12-03. Deployment and live verification are separate gates.
 
 1. Open **Forms → Issue DJ Operating Form**.
 2. Choose the operating date (today by default). The system assigns the order number on save; it is never an editable input.
-3. Optionally fill coordinator name, ID / Iqama, operating time from/to, and daily rate. All other parts of the supplied two-page Arabic form remain blank for handwriting.
+3. Optionally fill coordinator name, ID / Iqama, operating time from/to, and daily rate. The equipment checks, notes, signatures, and receipt/return times are filled by hand.
 4. Optionally choose an active admin or an employee with Forms access to sign and return the paper. The assignment is internal, not printed. Leave it empty if the issuer will handle the return.
-5. Choose **Save & Download PDF**. The saved list and detail provide a ready-to-print, two-page A4 PDF. The original Word download remains available.
+5. Choose **Save & Download PDF**. The PDF has three A4 pages: operating order, Yamaha guide and agreement, and equipment checks/signatures. Use **Preview / Print PDF** to open the same file in the browser's PDF viewer. The original Word snapshot is available separately.
 6. The assigned recipient, issuer, or Owner uploads the signed PDF/image. The issuer receives an in-app notification. The issuer or Owner reviews and confirms the latest upload; older copies and their review history remain available.
 7. Before a signed copy is returned, the issuer or Owner can **Reschedule**. This issues a linked replacement with a new date and number, the same values and assignee, and an in-app notification. The replaced order cannot be signed or returned.
 
@@ -28,10 +28,9 @@ Each issued order and its original Word snapshot are immutable. Confirmation ver
 
 - `app/modules/operation_forms.php`: validation, permission-scoped list, issuance, detail, signed-return lifecycle.
 - `app/modules/operation_form_documents.php`: native DOCX template filling, protected document persistence and download.
-- `app/templates/forms/dj-operating.docx`: untouched source template. Only the first table is filled using PHP DOM/ZipArchive; no new dependency or server-side Office installation is required.
-- `assets/images/forms/dj-operating-1.png` and `dj-operating-2.png`: rendered blank source pages for the faithful browser print view.
-- `assets/css/domains/forms.css` and `assets/js/domains/forms.js`: scoped preview/print rules, print action, and one-time post-save Word download.
-- Ready-to-sign PDF is generated on demand using the original two template pages and mPDF for Arabic/Latin field text. Deploy the locked Composer dependencies; its working cache is under protected `storage/tmp/forms-pdf`.
+- `app/templates/forms/dj-operating-arial.docx`: the approved editable three-page template. PHP DOM/ZipArchive fills seven markers in the first table at issuance. It does not update historical Word snapshots.
+- `assets/css/domains/forms.css` and `assets/js/domains/forms.js`: scoped Forms styling and one-time post-save PDF download.
+- `app/templates/forms/dj-operating-pdf.php`: the corresponding signing layout with the KONA logo and Arial for Arabic and Latin text. Install `Arial.TTF` and `Arialbd.TTF` from the [Microsoft Core Fonts Arial installer](https://sourceforge.net/projects/corefonts/files/the%20fonts/final/arial32.exe/download) into protected `storage/files/operation-form-fonts` with the original installer and [license](https://corefonts.sourceforge.net/eula.htm). The fonts are not in Git. Without those files, local installations render the same layout with DejaVu Sans. mPDF serves the same layout for preview and download.
 - `operation_forms`: immutable values, creator/recipient, unique system order number and submission token, and an optional successor.
 - `operation_form_documents`: original Word snapshot plus append-only signed files, uploader and confirmation metadata.
 - Forms setup creates only its two missing tables and adds its three nullable follow-up columns before the existing maintenance fast path. It preserves the baseline schema marker.
@@ -39,7 +38,7 @@ Each issued order and its original Word snapshot are immutable. Confirmation ver
 - Backup and restore validation check every Forms document path/size and reject issued records without an original Word copy. Restore smoke checks also deny anonymous Form downloads.
 - Audit actions: `operation_form.issued` and `operation_form.signed`; notifications use the same event names. No stock movement is created.
 - Issuance and document registration share a transaction; failed writes remove the new physical file. Repeating a successful submission returns the original order rather than issuing another.
-- The Word copy is generated once and downloaded unchanged. The browser preview uses this version's fixed template assets; introduce explicit template versioning before adding another form design. Do not replace historical template assets in place.
+- The Word copy and uploaded signed copies are never regenerated. Unsuperseded orders render with the current PDF layout.
 
 ## Routes
 
@@ -49,7 +48,7 @@ Each issued order and its original Word snapshot are immutable. Confirmation ver
 | GET / POST | `/forms/create` | New order / issue and download |
 | GET | `/forms/{id}` | Read-only detail, print preview, signed returns |
 | GET | `/forms/{id}/download` | Original Word snapshot |
-| GET | `/forms/{id}/pdf` | Ready-to-sign PDF of a current order |
+| GET | `/forms/{id}/pdf` | Ready-to-sign PDF of a current order; `?inline=1` previews it |
 | POST | `/forms/{id}/reschedule` | Issue a linked replacement before any signed return |
 | POST | `/forms/{id}/signed` | Submit signed PDF/JPG/PNG/WebP (15 MB maximum) |
 | GET | `/forms/{id}/documents/{document_id}` | Protected signed preview; `?download=1` downloads |
@@ -63,7 +62,7 @@ php tests/operation_forms_regression.php --base-url=http://127.0.0.1:8080
 NODE_BINARY=/path/to/node php tests/safety_baseline.php --base-url=http://127.0.0.1:8080 --passes=2
 ```
 
-The HTTP regression refuses non-loopback targets and cleans its prefixed test records and files. Template tests verify optional fields, XML escaping, unchanged manual sections and every embedded package part. Browser QA checks phone/tablet/desktop layouts and two A4 print pages.
+The HTTP regression refuses non-loopback targets and cleans its prefixed test records and files. Tests check the Word snapshot, authorized PDF preview/download, three pages, the expected embedded font, and the official logo.
 
 Local verification results and remaining release gates: [Forms verification](release-2026-12-03-forms.md).
 

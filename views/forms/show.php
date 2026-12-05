@@ -1,4 +1,3 @@
-<?php $values = operation_form_print_values($form); ?>
 <section class="page-head no-print">
     <div class="page-head-copy">
         <img class="operation-form-heading-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
@@ -9,7 +8,7 @@
         <a class="ghost-button" href="<?= e(url('/forms/' . $form['id'] . '/download')) ?>"><?= ui_icon('export') ?><span>Download Word</span></a>
         <?php if (empty($form['superseded_by'])): ?>
             <a class="primary-button" href="<?= e(url('/forms/' . $form['id'] . '/pdf')) ?>" <?= query('download') === '1' ? 'data-operation-form-download' : '' ?>><?= ui_icon('export') ?><span>Download PDF to Sign</span></a>
-            <button class="ghost-button" type="button" data-operation-form-print><?= ui_icon('document') ?><span>Print</span></button>
+            <a class="ghost-button" href="<?= e(url('/forms/' . $form['id'] . '/pdf?inline=1')) ?>" target="_blank" rel="noopener"><?= ui_icon('document') ?><span>Preview / Print PDF</span></a>
         <?php endif; ?>
     </div>
 </section>
@@ -32,22 +31,6 @@
         </details>
     <?php endif; ?>
 </section>
-<?php if (empty($form['superseded_by'])): ?>
-<?php // shortcut: one fixed template version; add versioned assets before introducing another form design. ?>
-<div class="operation-form-pages" aria-label="Operating form print preview">
-    <figure class="operation-form-sheet" dir="rtl">
-        <img src="<?= e(asset_url('images/forms/dj-operating-1.png')) ?>" alt="Page 1: Arabic DJ operating instructions and agreement" width="1414" height="2000">
-        <img class="operation-form-sheet-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
-        <?php foreach ($values as $key => $value): ?>
-            <span class="operation-form-value operation-form-value-<?= e($key) ?>" dir="auto"><?= e($value) ?></span>
-        <?php endforeach; ?>
-    </figure>
-    <figure class="operation-form-sheet">
-        <img src="<?= e(asset_url('images/forms/dj-operating-2.png')) ?>" alt="Page 2: equipment condition checklist, handwritten signatures, and receipt / delivery times" width="1414" height="2000">
-        <img class="operation-form-sheet-logo" src="<?= e(kona_official_logo_url()) ?>" alt="KONA Jeddah Marine Sports Club">
-    </figure>
-</div>
-<?php endif; ?>
 <section class="panel no-print">
     <div class="section-head"><div><p class="eyebrow">Signed return</p><h4>Signed copies</h4></div></div>
     <?php if (operation_form_can_upload($form)): ?>
