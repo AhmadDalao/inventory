@@ -302,7 +302,11 @@ function handle_operation_forms_pdf(array $params): void
         abort(410, 'This order was replaced. Download the replacement for signing.');
     }
     $pdf = operation_form_pdf_payload($form);
-    send_download_headers('application/pdf', $form['order_number'] . '.pdf', strlen($pdf));
+    if (query('inline') === '1') {
+        send_inline_file_headers('application/pdf', $form['order_number'] . '.pdf', strlen($pdf));
+    } else {
+        send_download_headers('application/pdf', $form['order_number'] . '.pdf', strlen($pdf));
+    }
     echo $pdf;
 }
 

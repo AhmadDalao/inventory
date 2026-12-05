@@ -16,36 +16,39 @@ function operation_form_print_values(array $form): array
 
 function operation_form_pdf_payload(array $form): string
 {
-    $pdf = new \Mpdf\Mpdf(['format' => 'A4', 'default_font' => 'dejavusans', 'tempDir' => base_path('storage/tmp/forms-pdf')]);
-    $pdf->SetTitle((string) $form['order_number']);
-    $addPage = static function (int $page) use ($pdf): void {
-        $pdf->AddPage();
-        $pdf->Image(base_path('assets/images/forms/dj-operating-' . $page . '.png'), 0, 0, 210, 297);
-        $pdf->SetFillColor(255, 255, 255);
-        $pdf->Rect(69, 4, 42, 11.7, 'F');
-        $pdf->Image(kona_official_logo_path(), 71, 5, 38);
-    };
-    $addPage(1);
-    $slots = [
-        'order' => [91, 29.4, 53], 'date' => [9.7, 29.4, 49],
-        'coordinator' => [91, 36.4, 53], 'identity' => [9.7, 36.4, 49],
-        'from' => [116, 45.1, 21], 'to' => [88.5, 45.1, 18], 'rate' => [9.7, 45.1, 49],
-    ];
-    foreach (operation_form_print_values($form) as $key => $value) {
-        if ($value === '') {
-            continue;
-        }
-        [$x, $y, $width] = $slots[$key];
-        $direction = preg_match('/\p{Arabic}/u', $value) ? 'rtl' : 'ltr';
-        $pdf->WriteFixedPosHTML('<div dir="' . $direction . '" style="text-align:center;font-size:9pt">' . e($value) . '</div>', $x, $y, $width, 6.5, 'auto');
+    $arial = base_path('storage/files/operation-form-fonts');
+    $hasArial = is_file($arial . '/Arial.TTF') && is_file($arial . '/Arialbd.TTF');
+    $fontDirs = (new \Mpdf\Config\ConfigVariables())->getDefaults()['fontDir'];
+    $fonts = (new \Mpdf\Config\FontVariables())->getDefaults()['fontdata'];
+    $font = $hasArial ? 'arial' : 'dejavusans';
+    $pdf = new \Mpdf\Mpdf([
+        'format' => 'A4',
+        'margin_left' => 16.5, 'margin_right' => 16.5, 'margin_top' => 27.5, 'margin_bottom' => 15.5,
+        'margin_header' => 7, 'margin_footer' => 7,
+        'default_font' => $font,
+        'fontDir' => $hasArial ? [...$fontDirs, $arial] : $fontDirs,
+        'fontdata' => $hasArial ? $fonts + ['arial' => ['R' => 'Arial.TTF', 'B' => 'Arialbd.TTF', 'useOTL' => 0xFF]] : $fonts,
+        'tempDir' => base_path('storage/tmp/forms-pdf'),
+    ]);
+    $values = operation_form_print_values($form);
+    $pdf->SetTitle($values['order']);
+    $pdf->SetHTMLHeader('<table width="100%" style="border-bottom:1px solid #dca015">'
+        . '<tr><td align="center" style="padding-bottom:2mm"><img width="174" src="' . e(kona_official_logo_path()) . '" alt="KONA"></td></tr></table>');
+    $pdf->SetHTMLFooter('<table width="100%" style="border-top:1px solid #ccc;color:#666;font-size:8pt">'
+        . '<tr><td dir="rtl" align="center" style="padding-top:2mm">صفحة {PAGENO} من {nbpg}</td></tr></table>');
+    ob_start();
+    try {
+        require base_path('app/templates/forms/dj-operating-pdf.php');
+        $pdf->WriteHTML((string) ob_get_contents());
+    } finally {
+        ob_end_clean();
     }
-    $addPage(2);
     return $pdf->Output('', 'S');
 }
 
 function generate_operation_form_docx(array $form, string $destination): void
 {
-    if (!copy(base_path('app/templates/forms/dj-operating.docx'), $destination)) {
+    if (!copy(base_path('app/templates/forms/dj-operating-arial.docx'), $destination)) {
         throw new RuntimeException('Could not copy the operating form template.');
     }
 
@@ -65,52 +68,17 @@ function generate_operation_form_docx(array $form, string $destination): void
         $namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
         $xpath = new DOMXPath($document);
         $xpath->registerNamespace('w', $namespace);
-        $cells = $xpath->query('(/w:document/w:body/w:tbl)[1]/w:tr/w:tc');
-        if ($cells === false || $cells->length !== 6) {
-            throw new RuntimeException('The operating form header must contain six fields.');
-        }
-        $values = operation_form_print_values($form);
-        $texts = [
-            ['رقم أمر التشغيل: ', $values['order']],
-            ['تاريخ التشغيل: ', $values['date']],
-            ['اسم المنسق: ', $values['coordinator']],
-            ['رقم الهوية / الإقامة: ', $values['identity']],
-            ['ساعات التشغيل من: ', $values['from'] !== '' ? $values['from'] : '          ', '                      إلى: ', $values['to']],
-            ['المقابل اليومي: ', $values['rate']],
-        ];
-        foreach ($cells as $index => $cell) {
-            $paragraph = $xpath->query('./w:p', $cell)->item(0);
-            if (!$paragraph instanceof DOMElement) {
-                throw new RuntimeException('The operating form field is missing.');
+        foreach (operation_form_print_values($form) as $key => $value) {
+            $fields = $xpath->query('(/w:document/w:body/w:tbl)[1]//w:t[.="{{' . $key . '}}"]');
+            if ($fields === false || $fields->length !== 1) {
+                throw new RuntimeException('The operating form is missing a unique field: ' . $key);
             }
-            $labelProperties = $xpath->query('./w:r/w:rPr', $paragraph)->item(0)?->cloneNode(true);
-            foreach (iterator_to_array($paragraph->childNodes) as $child) {
-                if ($child->localName !== 'pPr') {
-                    $paragraph->removeChild($child);
-                }
-            }
-            foreach ($texts[$index] as $part => $value) {
-                $run = $document->createElementNS($namespace, 'w:r');
-                if ($part % 2 === 0 && $labelProperties !== null) {
-                    $run->appendChild($labelProperties->cloneNode(true));
-                } else {
-                    $properties = $document->createElementNS($namespace, 'w:rPr');
-                    foreach (['sz', 'szCs'] as $property) {
-                        $size = $document->createElementNS($namespace, 'w:' . $property);
-                        $size->setAttributeNS($namespace, 'w:val', '20');
-                        $properties->appendChild($size);
-                    }
-                    $rtl = $document->createElementNS($namespace, 'w:rtl');
-                    $rtl->setAttributeNS($namespace, 'w:val', $index === 2 ? '1' : '0');
-                    $properties->appendChild($rtl);
-                    $run->appendChild($properties);
-                }
-                $text = $document->createElementNS($namespace, 'w:t');
-                $text->setAttribute('xml:space', 'preserve');
-                $text->appendChild($document->createTextNode($value));
-                $run->appendChild($text);
-                $paragraph->appendChild($run);
-            }
+            $field = $fields->item(0);
+            $field->setAttribute('xml:space', 'preserve');
+            $isArabic = preg_match('/\p{Arabic}/u', $value) === 1;
+            $rtl = $xpath->query('../w:rPr/w:rtl', $field)->item(0);
+            $rtl?->setAttributeNS($namespace, 'w:val', $isArabic ? '1' : '0');
+            $field->textContent = $value === '' ? '' : ($isArabic ? ' ' . $value : " \u{200E}" . $value . "\u{200E}");
         }
         if (!$zip->addFromString('word/document.xml', $document->saveXML())) {
             throw new RuntimeException('Could not fill the operating form.');

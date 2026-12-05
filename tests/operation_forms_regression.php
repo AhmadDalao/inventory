@@ -85,7 +85,7 @@ try {
     $id = (int) $form['id'];
     $show = forms_request($cookies['issuer'], 'GET', '/forms/' . $id);
     forms_assert($show['status'] === 200 && str_contains($show['body'], 'readonly class="operation-form-locked"'), 'Saved order/date must be read-only.');
-    forms_assert(substr_count($show['body'], 'class="operation-form-sheet-logo"') === 2, 'The official logo must appear on both print-preview pages.');
+    forms_assert(str_contains($show['body'], '/pdf?inline=1'), 'Print preview must open the actual signing PDF.');
     forms_assert(!str_contains($show['body'], '<script>alert(1)</script>'), 'Coordinator values must be escaped in HTML.');
     forms_assert(forms_request($cookies['recipient'], 'GET', '/forms/' . $id)['status'] === 200, 'Assigned recipient must see the form.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id)['status'] === 404, 'Unrelated staff must not see the form.');
@@ -101,8 +101,15 @@ try {
     $pdf = forms_request($cookies['recipient'], 'GET', '/forms/' . $id . '/pdf');
     forms_assert($pdf['status'] === 200 && str_starts_with($pdf['body'], '%PDF-') && str_contains($pdf['headers'], 'application/pdf'), 'Assigned admin must be able to download a real signing PDF.');
     [$logoWidth, $logoHeight] = getimagesize(kona_official_logo_path());
-    forms_assert(preg_match_all('~/Type\s*/Page\b~', $pdf['body']) === 2
-        && preg_match('~/Width\s+' . $logoWidth . '\s+/Height\s+' . $logoHeight . '\b~', $pdf['body']) === 1, 'Signing PDF must remain two pages and embed the official logo.');
+    $fontPath = base_path('storage/files/operation-form-fonts');
+    $expectedFont = is_file($fontPath . '/Arial.TTF') && is_file($fontPath . '/Arialbd.TTF') ? 'ArialMT' : 'DejaVuSans';
+    forms_assert(preg_match_all('~/Type\s*/Page\b~', $pdf['body']) === 3
+        && str_contains($pdf['body'], $expectedFont)
+        && preg_match('~/Width\s+' . $logoWidth . '\s+/Height\s+' . $logoHeight . '\b~', $pdf['body']) === 1, 'Signing PDF must have three pages and embed the expected font and official logo.');
+    $preview = forms_request($cookies['recipient'], 'GET', '/forms/' . $id . '/pdf?inline=1');
+    forms_assert($preview['status'] === 200 && str_starts_with($preview['body'], '%PDF-')
+        && str_contains(strtolower($preview['headers']), 'content-disposition: inline'), 'Print preview must serve the signing PDF inline.');
+    forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/pdf?inline=1')['status'] === 404, 'Unrelated users must not preview the PDF.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/pdf')['status'] === 404, 'Unrelated users must not download the PDF.');
     forms_assert(forms_request($cookies['anonymous'], 'GET', '/forms/' . $id . '/pdf')['status'] === 302, 'Signing PDF must require login.');
     forms_assert(forms_request($cookies['outsider'], 'GET', '/forms/' . $id . '/download')['status'] === 404, 'Unrelated users must not download the form.');
