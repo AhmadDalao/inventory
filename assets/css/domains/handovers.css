@@ -993,3 +993,8 @@
         grid-template-columns: 1fr;
     }
 }
+.handover-note-drawer.handover-top-up {
+    overflow: visible;
+    padding: 16px;
+    scroll-margin-top: 96px;
+}

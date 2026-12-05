@@ -9,7 +9,7 @@ function handover_can_reschedule(array $handover): bool
 
 function handover_can_top_up(array $handover): bool
 {
-    return $handover['status'] === 'delivered'
+    return in_array($handover['status'], ['awaiting_receipt', 'delivered'], true)
         && !handover_is_storage_transfer($handover)
         && !handover_is_staff_custody($handover)
         && Auth::hasPermission('handovers.create')
@@ -90,7 +90,7 @@ function handle_handovers_top_up_submit(array $params): void
     verify_csrf();
     $handover = find_handover_or_abort((int) $params['id']);
     if (!handover_can_top_up($handover)) {
-        abort(403, 'Only the issuing storage owner can add already delivered stock before usage is submitted.');
+        abort(403, 'Only the issuing storage owner can add items while the handover is awaiting receipt or delivered.');
     }
     $id = (int) $handover['id'];
     $lines = handover_lines($id);
@@ -103,6 +103,7 @@ function handle_handovers_top_up_submit(array $params): void
     }
     $pdo = Database::connection();
     $pdo->beginTransaction();
+    $awaitingReceipt = $handover['status'] === 'awaiting_receipt';
     try {
         handover_lock_snapshot($handover, $lines);
         $item = Database::fetch('SELECT * FROM items WHERE id = :id AND is_active = 1', ['id' => $itemId]);
@@ -119,21 +120,24 @@ function handle_handovers_top_up_submit(array $params): void
             (handover_id, item_id, item_name, item_sku, unit, quantity_handed, quantity_received, quantity_used, quantity_returned, created_at, updated_at)
             VALUES (:handover, :item, :name, :sku, :unit, :handed, :received, 0, 0, NOW(), NOW())', [
             'handover' => $id, 'item' => $itemId, 'name' => $item['name'], 'sku' => $item['sku'],
-            'unit' => $item['unit'], 'handed' => $quantity, 'received' => $quantity,
+            'unit' => $item['unit'], 'handed' => $quantity, 'received' => $awaitingReceipt ? 0 : $quantity,
         ]);
         $lineId = Database::lastInsertId();
         Database::execute('UPDATE handovers SET updated_by = :user, updated_at = NOW() WHERE id = :id', ['user' => (int) Auth::id(), 'id' => $id]);
-        record_activity('handover.topped_up', 'handover', $id, 'Recorded extra stock delivered on ' . $handover['handover_number'], [
-            'line_id' => $lineId, 'item_id' => $itemId, 'quantity' => $quantity,
+        record_activity('handover.topped_up', 'handover', $id, 'Added stock to ' . $handover['handover_number'], [
+            'line_id' => $lineId, 'item_id' => $itemId, 'quantity' => $quantity, 'awaiting_receipt' => $awaitingReceipt,
         ]);
         $pdo->commit();
-        flash('success', 'Extra stock added to this handover. The receiver can report it in the same closeout.');
+        flash('success', $awaitingReceipt
+            ? 'Items added. The receiver can confirm them on this handover.'
+            : 'Extra stock added to this handover. The receiver can report it in the same closeout.');
     } catch (Throwable $exception) {
         $pdo->rollBack();
         flash('danger', $exception instanceof DomainException ? $exception->getMessage() : 'Could not add stock. Refresh and check the current source balance.');
         redirect('/handovers/' . $id);
     }
-    notify_handover_open_change($handover, 'handover_topped_up', 'Added ' . format_quantity($quantity) . ' ' . $item['unit'] . ' of ' . $item['name'] . '. Include the new line in the same usage report.');
+    notify_handover_open_change($handover, 'handover_topped_up', 'Added ' . format_quantity($quantity) . ' ' . $item['unit'] . ' of ' . $item['name']
+        . ($awaitingReceipt ? '. Confirm the new line with the rest of your receipt.' : '. Include the new line in the same usage report.'));
     redirect('/handovers/' . $id);
 }
 
