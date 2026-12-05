@@ -4923,11 +4923,33 @@ foreach (handover_lines($handoverRequestId) as $line) {
     $handoverRequestReceivePayload['line_received'][(int) $line['id']] = (int) $line['item_id'] === (int) $handoverRequestItems[0]['id'] ? '8' : (string) $line['quantity_handed'];
 }
 
+$beforeReceiptPath = '/handovers/' . $handoverRequestId;
+$beforeReceiptPage = http_request($baseUrl, $ownerCookie, 'GET', $beforeReceiptPath);
+assert_true(str_contains($beforeReceiptPage['body'], 'href="#handover-top-up"'), 'Issuer needs a prominent Add Items action before receipt.');
+assert_true(!str_contains($handoverRequestStaffPage['body'], 'href="#handover-top-up"'), 'Receiver must not see the issuer action.');
+$beforeReceiptTopUp = [
+    '_token' => extract_csrf($beforeReceiptPage['body']),
+    'line_revision' => handover_line_revision(handover_lines($handoverRequestId)),
+    'item_id' => (string) $handoverRequestItems[0]['id'],
+    'quantity' => '1',
+];
+http_request($baseUrl, $ownerCookie, 'POST', $beforeReceiptPath . '/top-up', $beforeReceiptTopUp);
+http_request($baseUrl, $ownerCookie, 'POST', $beforeReceiptPath . '/top-up', $beforeReceiptTopUp);
+$addedReceiptLines = array_values(array_filter(handover_lines($handoverRequestId), static fn (array $line): bool =>
+    !array_key_exists((int) $line['id'], $handoverRequestReceivePayload['line_received'])));
+assert_true(count($addedReceiptLines) === 1
+    && (float) $addedReceiptLines[0]['quantity_handed'] === 1.0
+    && (float) $addedReceiptLines[0]['quantity_received'] === 0.0, 'Pre-receipt top-up must issue exactly once without recording receipt.');
+assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], (int) $handoverRequestSource['id']) === round($initialHandoverRequestItemOneQuantity - 11, 2), 'Pre-receipt top-up must reserve stock from the original source.');
+http_request($baseUrl, $staffCookie, 'POST', $beforeReceiptPath . '/receive', $handoverRequestReceivePayload);
+assert_true(find_handover_or_abort($handoverRequestId)['status'] === 'awaiting_receipt', 'A stale receipt missing the extra line must not advance.');
+$handoverRequestReceivePayload['line_received'][(int) $addedReceiptLines[0]['id']] = '0';
+
 $handoverRequestReceive = http_request($baseUrl, $staffCookie, 'POST', '/handovers/' . $handoverRequestId . '/receive', $handoverRequestReceivePayload);
 assert_true($handoverRequestReceive['status'] === 302, 'Requested handover receipt report did not redirect.');
 $handoverRequestReceiptReview = find_handover_or_abort($handoverRequestId);
 assert_true((string) $handoverRequestReceiptReview['status'] === 'receipt_review', 'Requested handover should move to receipt review after a short receipt report.');
-assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], system_storage_id('handover_buffer')) === 10.0, 'Requested handover buffer should keep the full edited quantity until the shortage is confirmed.');
+assert_true(balance_quantity((int) $handoverRequestItems[0]['id'], system_storage_id('handover_buffer')) === 11.0, 'Requested handover buffer should keep the full issued quantity including the top-up until the shortage is confirmed.');
 
 $handoverRequestReviewPage = http_request($baseUrl, $ownerCookie, 'GET', '/handovers/' . $handoverRequestId);
 assert_true($handoverRequestReviewPage['status'] === 200, 'Requested handover receipt review page did not load for owner.');

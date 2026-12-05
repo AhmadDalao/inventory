@@ -57,6 +57,7 @@ $pendingCustodyReturn = is_array($pendingCustodyReturn ?? null) ? $pendingCustod
 $canReportCustodyReturn = !empty($canReportCustodyReturn);
 $canReviewCustodyReturn = !empty($canReviewCustodyReturn);
 $isSourceOwner = handover_is_source_issuer($handoverRecord, $currentUser);
+$canTopUp = handover_can_top_up($handoverRecord);
 $canApproveRequest = Auth::hasPermission('handovers.approve')
     && handover_request_decision_block_reason($handoverRecord, $currentUser) === null;
 $canRejectRequest = $canApproveRequest;
@@ -131,6 +132,9 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
         <h3 class="page-head-title"><?= ui_icon('handover') ?><span><?= e($handoverRecord['handover_number']) ?></span></h3>
     </div>
     <div class="page-actions">
+        <?php if ($canTopUp): ?>
+            <a class="primary-button" href="#handover-top-up"><?= ui_icon('plus') ?><span>Add Items</span></a>
+        <?php endif; ?>
         <a class="ghost-button" href="<?= e(url('/handovers')) ?>"><?= ui_icon('back') ?><span>All Handovers</span></a>
     </div>
 </section>
@@ -275,9 +279,12 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
             </section>
         </div>
 
-        <?php if (handover_can_top_up($handoverRecord)): ?>
-            <details class="handover-note-drawer"><summary>Top Up This Handover</summary>
-                <p class="muted-copy">Use this only for stock already handed to the receiver. It moves from the source into this handover and uses the same closeout totals.</p>
+        <?php if ($canTopUp): ?>
+            <section id="handover-top-up" class="handover-note-drawer handover-top-up" tabindex="-1" aria-labelledby="handover-top-up-title">
+                <h4 id="handover-top-up-title">Top Up This Handover</h4>
+                <p class="muted-copy"><?= $handoverRecord['status'] === 'awaiting_receipt'
+                    ? 'Add items from the same source. The receiver confirms them with the rest of this handover.'
+                    : 'Record extra stock you already gave the receiver. It is included in the same usage report and closeout.' ?></p>
                 <form class="stack-form" method="post" action="<?= e(url('/handovers/' . $handoverRecord['id'] . '/top-up')) ?>">
                     <?= csrf_field() ?>
                     <input type="hidden" name="line_revision" value="<?= e(handover_line_revision($lines)) ?>">
@@ -296,7 +303,7 @@ $storageSourceAdjustmentLabel = $storageAddedFromSourceTotal > 0
                     </div>
                     <button class="primary-button" type="submit">Record Top-Up</button>
                 </form>
-            </details>
+            </section>
         <?php endif; ?>
         <details class="handover-note-drawer">
             <summary>Notes And Handover History</summary>
